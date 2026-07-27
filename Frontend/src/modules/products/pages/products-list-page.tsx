@@ -115,6 +115,8 @@ export function ProductsListPage() {
   const categoryParam = searchParams.get("categoryId") ?? "all"
   const brandParam = searchParams.get("brandId") ?? "all"
   const searchParam = searchParams.get("search") ?? ""
+  const sortByParam = searchParams.get("sortBy") ?? "createdAt"
+  const sortOrderParam = (searchParams.get("sortOrder") ?? "desc") as "asc" | "desc"
 
   // Local state for debounced search
   const [searchInput, setSearchInput] = useState(searchParam)
@@ -151,6 +153,8 @@ export function ProductsListPage() {
     categoryId: categoryParam === "all" ? undefined : categoryParam,
     brandId: brandParam === "all" ? undefined : brandParam,
     showArchived: statusParam === "archived" ? true : undefined,
+    sortBy: sortByParam || undefined,
+    sortOrder: sortOrderParam || undefined,
   }
   const { data, isLoading } = useProductsQuery(queryParams)
   
@@ -388,6 +392,11 @@ export function ProductsListPage() {
     ...(brandsData?.brands.map((b) => ({ label: b.name, value: b.id })) || []),
   ]
 
+  const sortOptions = [
+    { label: "Newest First", value: "createdAt-desc" },
+    { label: "Oldest First", value: "createdAt-asc" },
+  ]
+
   const renderSubRow = (p: Product) => {
     const variants = p.variants || []
     if (variants.length === 0) {
@@ -466,7 +475,7 @@ export function ProductsListPage() {
                         }
                       />
                       <DropdownMenuContent align="end">
-                        <DropdownMenuItem onClick={() => router.push(`/products/inventory/${v.id}`)} className="cursor-pointer">
+                        <DropdownMenuItem onClick={() => router.push(`/products/inventory/${v.id}?backUrl=${encodeURIComponent(searchParams.toString() ? `${pathname}?${searchParams.toString()}` : pathname)}`)} className="cursor-pointer">
                           <ClockIcon className="mr-2 size-4" />
                           Manage Stock
                         </DropdownMenuItem>
@@ -563,6 +572,29 @@ export function ProductsListPage() {
             </SelectTrigger>
             <SelectContent>
               {brandOptions.map((opt) => (
+                <SelectItem key={opt.value} value={opt.value}>
+                  {opt.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+
+          {/* Sort selector */}
+          <Select
+            value={`${sortByParam}-${sortOrderParam}`}
+            onValueChange={(val) => {
+              if (val) {
+                const [sortBy, sortOrder] = val.split("-")
+                handleFilterChange({ sortBy, sortOrder })
+              }
+            }}
+            items={sortOptions}
+          >
+            <SelectTrigger className="h-9 rounded-lg bg-zinc-100 dark:bg-zinc-900 text-xs font-semibold text-zinc-700 dark:text-zinc-300 w-[145px]">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {sortOptions.map((opt) => (
                 <SelectItem key={opt.value} value={opt.value}>
                   {opt.label}
                 </SelectItem>
