@@ -14,6 +14,8 @@ export interface CategoryListParams {
   // true -> only soft-deleted nodes (the "deleted" view, for Restore).
   // Omitted/false -> the default view, which never includes deleted nodes.
   deleted?: boolean
+  sortBy?: string
+  sortOrder?: "asc" | "desc"
 }
 
 export interface CategoryListResult {

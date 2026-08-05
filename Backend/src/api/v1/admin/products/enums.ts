@@ -37,6 +37,8 @@ export const VariantUnit = {
   LITRE: "litre",
   ML: "ml",
   PCS: "pcs",
+  DOZEN: "dozen",
+  PACK: "pack",
 } as const
 
 export type VariantUnit = (typeof VariantUnit)[keyof typeof VariantUnit]

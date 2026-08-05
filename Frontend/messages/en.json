@@ -225,6 +225,8 @@
     "deleteNode": "Delete Catalog Node",
     "restoreNode": "Restore Catalog Node",
     "cancel": "Cancel",
+    "back": "Back",
+    "next": "Next",
     "statusActive": "Active",
     "statusInactive": "Inactive",
     "saving": "Saving...",

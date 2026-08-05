@@ -225,6 +225,8 @@
     "deleteNode": "कैटलॉग नोड हटाएं",
     "restoreNode": "कैटलॉग नोड पुनर्स्थापित करें",
     "cancel": "रद्द करें",
+    "back": "पीछे",
+    "next": "आगे",
     "statusActive": "सक्रिय",
     "statusInactive": "निष्क्रिय",
     "saving": "सहेज रहा है...",

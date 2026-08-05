@@ -55,6 +55,11 @@ export interface CreateProductDto {
   availability?: ProductAvailability
   status?: ProductStatus
   variants?: CreateVariantDto[]
+  fssaiLicenseNo?: string
+  foodType?: "veg" | "non_veg" | "egg" | "n_a"
+  isReturnable?: boolean
+  isCancelable?: boolean
+  isCodAllowed?: boolean
 }
 
 export interface UpdateProductDto {
@@ -72,6 +77,11 @@ export interface UpdateProductDto {
   sortOrder?: number
   availability?: ProductAvailability
   status?: ProductStatus
+  fssaiLicenseNo?: string | null
+  foodType?: "veg" | "non_veg" | "egg" | "n_a"
+  isReturnable?: boolean
+  isCancelable?: boolean
+  isCodAllowed?: boolean
 }
 
 export interface UpdateVariantDto {
@@ -155,6 +165,11 @@ export interface ProductResponseDto {
   updatedAt: Date
   createdBy: string
   updatedBy: string
+  fssaiLicenseNo?: string
+  foodType?: "veg" | "non_veg" | "egg" | "n_a"
+  isReturnable?: boolean
+  isCancelable?: boolean
+  isCodAllowed?: boolean
 }
 
 export interface AdjustStockDto {

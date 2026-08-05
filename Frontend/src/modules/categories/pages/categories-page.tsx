@@ -31,6 +31,13 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import { Card, CardContent, CardFooter } from "@/components/ui/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { CategoryTreeNode } from "../components/category-tree-node"
@@ -73,7 +80,7 @@ function buildHref(
 
 function CategoryAsset({ node }: { node: CatalogNode }) {
   const assetUrl = node.thumbnail || node.icon || node.banner || node.coverImage
-  if (assetUrl && assetUrl.startsWith("http")) {
+  if (assetUrl && (assetUrl.startsWith("http") || assetUrl.startsWith("data:image/") || assetUrl.startsWith("/"))) {
     return (
       // eslint-disable-next-line @next/next/no-img-element
       <img
@@ -107,6 +114,7 @@ export function CategoriesPage() {
   // visible/restorable. The tree view never returns deleted nodes, so the
   // deleted view always forces the table view.
   const showDeleted = searchParams.get("deleted") === "true"
+  const sortOrderParam = (searchParams.get("sortOrder") ?? "asc") as "asc" | "desc"
 
   // Local view and debounced search inputs
   const [activeView, setActiveView] = useState<"tree" | "table">("tree")
@@ -153,6 +161,8 @@ export function CategoriesPage() {
     status: statusParam === "all" ? undefined : statusParam,
     type: typeParam === "all" ? undefined : typeParam,
     deleted: showDeleted || undefined,
+    sortBy: "createdAt",
+    sortOrder: sortOrderParam,
   }
   const flatQuery = useCategoriesQuery(listParams)
 
@@ -421,6 +431,11 @@ export function CategoriesPage() {
     ...Object.values(CatalogNodeStatus).map((s) => ({ label: s, value: s })),
   ]
 
+  const sortOptions = [
+    { label: "Oldest First", value: "asc" },
+    { label: "Newest First", value: "desc" },
+  ]
+
   // The tree view never returns deleted nodes, so the deleted view always
   // forces the table view — regardless of the last-selected `activeView`
   // (e.g. a direct link landing on `?deleted=true` while `activeView` is
@@ -457,6 +472,29 @@ export function CategoriesPage() {
           onClearAll={handleClearAllFilters}
           activeFilterChips={activeFilterChips}
         >
+          {effectiveView === "table" && (
+            <Select
+              value={sortOrderParam}
+              onValueChange={(val) => {
+                if (val) {
+                  handleFilterChange({ sortOrder: val })
+                }
+              }}
+              items={sortOptions}
+            >
+              <SelectTrigger className="h-9 rounded-lg bg-zinc-100 dark:bg-zinc-900 text-xs font-semibold text-zinc-700 dark:text-zinc-300 w-[145px]">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {sortOptions.map((opt) => (
+                  <SelectItem key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
+
           <Button
             type="button"
             variant={showDeleted ? "default" : "outline"}

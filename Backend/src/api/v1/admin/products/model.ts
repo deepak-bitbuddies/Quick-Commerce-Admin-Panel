@@ -33,13 +33,18 @@ export interface ProductDocument {
   updatedBy: string
   createdAt: Date
   updatedAt: Date
+  fssaiLicenseNo?: string
+  foodType?: "veg" | "non_veg" | "egg" | "n_a"
+  isReturnable?: boolean
+  isCancelable?: boolean
+  isCodAllowed?: boolean
 }
 
 export interface VariantDocument {
   _id: Types.ObjectId
   productId: Types.ObjectId
   name: string
-  unit: "gm" | "kg" | "litre" | "ml" | "pcs"
+  unit: "gm" | "kg" | "litre" | "ml" | "pcs" | "dozen" | "pack"
   unitValue: number
   sku: string
   mrp: number
@@ -152,6 +157,11 @@ const productSchema = new Schema<ProductDocument>(
     deletedReason: { type: String },
     createdBy: { type: String, required: true },
     updatedBy: { type: String, required: true },
+    fssaiLicenseNo: { type: String, trim: true, default: "" },
+    foodType: { type: String, enum: ["veg", "non_veg", "egg", "n_a"], default: "n_a" },
+    isReturnable: { type: Boolean, default: false },
+    isCancelable: { type: Boolean, default: true },
+    isCodAllowed: { type: Boolean, default: true },
   },
   {
     timestamps: true,

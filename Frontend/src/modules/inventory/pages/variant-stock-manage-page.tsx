@@ -87,7 +87,6 @@ export function VariantStockManagePage() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const { variantId } = useParams() as { variantId: string }
-  const backUrl = searchParams.get("backUrl")
 
   // Queries & Mutations
   const { data: detailData, isLoading: isDetailLoading } = useVariantDetailQuery(variantId)
@@ -212,11 +211,7 @@ export function VariantStockManagePage() {
             variant="outline"
             size="icon-sm"
             onClick={() => {
-              if (backUrl) {
-                router.push(backUrl)
-              } else {
-                router.push("/products/inventory")
-              }
+              router.back()
             }}
             className="cursor-pointer"
           >
