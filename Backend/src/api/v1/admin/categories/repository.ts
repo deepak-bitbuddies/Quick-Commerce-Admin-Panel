@@ -81,6 +81,8 @@ export interface ListCatalogNodesOptions {
   deleted?: boolean
   page?: number
   pageSize?: number
+  sortBy?: string
+  sortOrder?: "asc" | "desc"
 }
 
 export async function listCatalogNodes(
@@ -108,9 +110,17 @@ export async function listCatalogNodes(
     ]
   }
 
+  const sortOption: Record<string, any> = {}
+  if (options.sortBy) {
+    sortOption[options.sortBy] = options.sortOrder === "desc" ? -1 : 1
+  } else {
+    sortOption.sortOrder = 1
+    sortOption.name = 1
+  }
+
   const [nodes, total] = await Promise.all([
     CatalogNodeModel.find(filter)
-      .sort({ sortOrder: 1, name: 1 })
+      .sort(sortOption)
       .skip((page - 1) * pageSize)
       .limit(pageSize)
       .lean(),

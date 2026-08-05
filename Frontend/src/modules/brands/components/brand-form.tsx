@@ -13,6 +13,8 @@ import {
 } from "@phosphor-icons/react"
 
 import { Button } from "@/components/ui/button"
+import { ImageUploader } from "@/components/ui/image-uploader"
+
 import {
   Dialog,
   DialogContent,
@@ -195,30 +197,13 @@ export function BrandFormDialog({
                 name="logo"
                 control={control}
                 render={({ field, fieldState }) => (
-                  <Field data-invalid={fieldState.invalid}>
-                    <FieldLabel htmlFor={field.name}>
-                      <ImageIcon className="size-4" />
-                      {t("logoLabel")}
-                    </FieldLabel>
-                    <Input
-                      {...field}
-                      id={field.name}
-                      type="url"
-                      placeholder={t("logoPlaceholder")}
-                      aria-invalid={fieldState.invalid}
-                    />
-                    {fieldState.invalid && (
-                      <FieldError
-                        errors={[
-                          {
-                            message: fieldState.error?.message
-                              ? t(`validation.${fieldState.error.message}`)
-                              : undefined,
-                          },
-                        ]}
-                      />
-                    )}
-                  </Field>
+                  <ImageUploader
+                    label={t("logoLabel")}
+                    value={field.value || ""}
+                    onChange={field.onChange}
+                    error={fieldState.invalid ? (fieldState.error?.message ? t(`validation.${fieldState.error.message}`) : "Invalid logo") : undefined}
+                    placeholder={t("logoPlaceholder") || "Drop Logo here or click to upload"}
+                  />
                 )}
               />
 

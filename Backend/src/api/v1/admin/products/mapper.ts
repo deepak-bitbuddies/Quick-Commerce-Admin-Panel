@@ -83,6 +83,11 @@ export function toProductResponseDto(
     updatedAt: product.updatedAt,
     createdBy: product.createdBy,
     updatedBy: product.updatedBy,
+    fssaiLicenseNo: product.fssaiLicenseNo ?? undefined,
+    foodType: product.foodType ?? "n_a",
+    isReturnable: product.isReturnable ?? false,
+    isCancelable: product.isCancelable ?? true,
+    isCodAllowed: product.isCodAllowed ?? true,
   }
 }
 

@@ -475,7 +475,7 @@ export function ProductsListPage() {
                         }
                       />
                       <DropdownMenuContent align="end">
-                        <DropdownMenuItem onClick={() => router.push(`/products/inventory/${v.id}?backUrl=${encodeURIComponent(searchParams.toString() ? `${pathname}?${searchParams.toString()}` : pathname)}`)} className="cursor-pointer">
+                        <DropdownMenuItem onClick={() => router.push(`/products/inventory/${v.id}`)} className="cursor-pointer">
                           <ClockIcon className="mr-2 size-4" />
                           Manage Stock
                         </DropdownMenuItem>

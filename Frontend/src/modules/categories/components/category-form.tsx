@@ -13,9 +13,11 @@ import {
   ImageIcon,
   GlobeIcon,
   ArrowLeftIcon,
+  ArrowRightIcon,
 } from "@phosphor-icons/react"
 
 import { Button } from "@/components/ui/button"
+import { ImageUploader } from "@/components/ui/image-uploader"
 import { Card, CardContent } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
@@ -51,18 +53,18 @@ import {
 const catalogNodeFormSchema = z.object({
   code: z
     .string()
-    .min(2, "Name required (min 2)")
-    .max(50, "Name too long")
+    .min(2, "Code must be at least 2 characters")
+    .max(50, "Code must be under 50 characters")
     .regex(/^[A-Z0-9_]+$/, "Code must contain only uppercase letters, numbers, and underscores"),
   name: z.string().min(2, "Name required (min 2)").max(100, "Name too long"),
   slug: z.string().max(100).optional().or(z.literal("")),
   type: z.nativeEnum(CatalogNodeType).default(CatalogNodeType.NORMAL),
   parentId: z.string().nullable().default(null),
   description: z.string().max(500).optional().or(z.literal("")),
-  thumbnail: z.string().url("Invalid URL").optional().or(z.literal("")),
+  thumbnail: z.string().optional().or(z.literal("")),
   icon: z.string().optional().or(z.literal("")),
-  banner: z.string().url("Invalid URL").optional().or(z.literal("")),
-  coverImage: z.string().url("Invalid URL").optional().or(z.literal("")),
+  banner: z.string().optional().or(z.literal("")),
+  coverImage: z.string().optional().or(z.literal("")),
   sortOrder: z.coerce.number().int().default(0),
   status: z.nativeEnum(CatalogNodeStatus).default(CatalogNodeStatus.ACTIVE),
   isFeatured: z.boolean().default(false),
@@ -120,6 +122,24 @@ function defaultValuesFor(node?: CatalogNode): CatalogNodeFormInput {
   }
 }
 
+const slugify = (text: string) => {
+  return text
+    .toLowerCase()
+    .replace(/[^a-z0-9\s-_]/g, "") // Remove all chars except alphanumeric, spaces, hyphens, underscores
+    .trim()
+    .replace(/[\s_]+/g, "-")       // Replace spaces/underscores with hyphens
+    .replace(/-+/g, "-")           // Replace multiple hyphens with single one
+}
+
+const generateCode = (text: string) => {
+  return text
+    .toUpperCase()
+    .replace(/[^A-Z0-9\s-_]/g, "") // Remove all chars except uppercase alphanumeric, spaces, hyphens, underscores
+    .trim()
+    .replace(/[\s-]+/g, "_")       // Replace spaces/hyphens with underscores
+    .replace(/__+/g, "_")          // Replace multiple underscores with single one
+}
+
 export function CategoryForm({ nodeId }: CategoryFormProps) {
   const t = useTranslations("Categories")
   const router = useRouter()
@@ -133,25 +153,117 @@ export function CategoryForm({ nodeId }: CategoryFormProps) {
   const treeQuery = useCategoryTreeQuery()
   const allNodes = treeQuery.data || []
 
+  // States to keep track if user has manually edited slug or code
+  const [isSlugTouched, setIsSlugTouched] = useState(isEditMode)
+  const [isCodeTouched, setIsCodeTouched] = useState(isEditMode)
+  const [isMetaTitleTouched, setIsMetaTitleTouched] = useState(isEditMode)
+  const [isMetaDescriptionTouched, setIsMetaDescriptionTouched] = useState(isEditMode)
+
   const {
     control,
     handleSubmit,
     reset,
+    setValue,
+    watch,
+    trigger,
     formState: { errors },
   } = useForm<z.input<typeof catalogNodeFormSchema>>({
     resolver: zodResolver(catalogNodeFormSchema),
     defaultValues: defaultValuesFor(nodeData),
   })
 
+  // Watch the name field
+  const nameValue = watch("name")
+
+  useEffect(() => {
+    if (isEditMode) return
+
+    if (nameValue) {
+      if (!isSlugTouched) {
+        setValue("slug", slugify(nameValue), { shouldValidate: true })
+      }
+      if (!isCodeTouched) {
+        setValue("code", generateCode(nameValue), { shouldValidate: true })
+      }
+      if (!isMetaTitleTouched) {
+        setValue("seo.metaTitle", `Buy Fresh ${nameValue} Online`, { shouldValidate: true })
+      }
+      if (!isMetaDescriptionTouched) {
+        setValue("seo.metaDescription", `Shop our ${nameValue} catalog online for the best prices, fresh delivery, and great offers.`, { shouldValidate: true })
+      }
+    } else {
+      if (!isSlugTouched) {
+        setValue("slug", "")
+      }
+      if (!isCodeTouched) {
+        setValue("code", "")
+      }
+      if (!isMetaTitleTouched) {
+        setValue("seo.metaTitle", "")
+      }
+      if (!isMetaDescriptionTouched) {
+        setValue("seo.metaDescription", "")
+      }
+    }
+  }, [nameValue, isSlugTouched, isCodeTouched, isMetaTitleTouched, isMetaDescriptionTouched, setValue, isEditMode])
+
   useEffect(() => {
     if (nodeData) {
       reset(defaultValuesFor(nodeData))
+      setIsSlugTouched(true)
+      setIsCodeTouched(true)
+      setIsMetaTitleTouched(true)
+      setIsMetaDescriptionTouched(true)
     }
   }, [nodeData, reset])
 
   const createMutation = useCreateCategoryMutation()
   const updateMutation = useUpdateCategoryMutation()
   const isPending = createMutation.isPending || updateMutation.isPending
+
+  const handleNext = async () => {
+    if (activeTab === "basic") {
+      const isValid = await trigger(["name", "code", "slug", "sortOrder"])
+      if (isValid) {
+        setActiveTab("assets")
+      }
+    } else if (activeTab === "assets") {
+      const isValid = await trigger(["thumbnail", "icon", "banner", "coverImage"])
+      if (isValid) {
+        setActiveTab("seo")
+      }
+    }
+  }
+
+  const handleBack = () => {
+    if (activeTab === "seo") {
+      setActiveTab("assets")
+    } else if (activeTab === "assets") {
+      setActiveTab("basic")
+    }
+  }
+
+  const handleTabChange = async (value: string) => {
+    const tabs: ("basic" | "assets" | "seo")[] = ["basic", "assets", "seo"]
+    const currentIndex = tabs.indexOf(activeTab)
+    const targetIndex = tabs.indexOf(value as any)
+
+    if (targetIndex > currentIndex) {
+      if (currentIndex === 0) {
+        const isValid = await trigger(["name", "code", "slug", "sortOrder"])
+        if (!isValid) return
+        
+        if (targetIndex === 2) {
+          const isValidAssets = await trigger(["thumbnail", "icon", "banner", "coverImage"])
+          if (!isValidAssets) return
+        }
+      } else if (currentIndex === 1) {
+        const isValid = await trigger(["thumbnail", "icon", "banner", "coverImage"])
+        if (!isValid) return
+      }
+    }
+    setActiveTab(value as typeof activeTab)
+  }
 
   // Filter candidates for parentId (exclude self and self's descendants to prevent loops)
   const parentCandidates = allNodes.filter((candidate) => {
@@ -237,7 +349,7 @@ export function CategoryForm({ nodeId }: CategoryFormProps) {
       <Card className="p-0">
         <Tabs
           value={activeTab}
-          onValueChange={(value) => setActiveTab(value as typeof activeTab)}
+          onValueChange={handleTabChange}
           className="gap-0"
         >
           <TabsList
@@ -259,7 +371,15 @@ export function CategoryForm({ nodeId }: CategoryFormProps) {
           </TabsList>
 
           <CardContent className="px-6 pt-4 pb-6">
-            <form onSubmit={onSubmit} className="space-y-6">
+            <form
+              onSubmit={onSubmit}
+              className="space-y-6"
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && (e.target as HTMLElement).tagName !== "TEXTAREA") {
+                  e.preventDefault()
+                }
+              }}
+            >
               <TabsContent value="basic">
               <FieldGroup className="grid grid-cols-1 sm:grid-cols-2 gap-5">
                 <Controller
@@ -280,7 +400,17 @@ export function CategoryForm({ nodeId }: CategoryFormProps) {
                   render={({ field }) => (
                     <Field>
                       <FieldLabel>{t("fieldCode")}</FieldLabel>
-                      <Input {...field} placeholder="e.g. FRESH_FRUITS" className="uppercase" />
+                      <Input
+                        {...field}
+                        placeholder="e.g. FRESH_FRUITS"
+                        className="uppercase"
+                        onChange={(e) => {
+                          const val = e.target.value.toUpperCase().replace(/[^A-Z0-9_]/g, "")
+                          e.target.value = val
+                          setIsCodeTouched(val !== "")
+                          field.onChange(val)
+                        }}
+                      />
                       {errors.code && <FieldError>{String(errors.code.message)}</FieldError>}
                     </Field>
                   )}
@@ -292,7 +422,16 @@ export function CategoryForm({ nodeId }: CategoryFormProps) {
                   render={({ field }) => (
                     <Field>
                       <FieldLabel>{t("fieldSlug")}</FieldLabel>
-                      <Input {...field} placeholder="e.g. fresh-fruits" />
+                      <Input
+                        {...field}
+                        placeholder="e.g. fresh-fruits"
+                        onChange={(e) => {
+                          const val = e.target.value.toLowerCase().replace(/[^a-z0-9-_]/g, "")
+                          e.target.value = val
+                          setIsSlugTouched(val !== "")
+                          field.onChange(val)
+                        }}
+                      />
                       {errors.slug && <FieldError>{String(errors.slug.message)}</FieldError>}
                     </Field>
                   )}
@@ -469,11 +608,13 @@ export function CategoryForm({ nodeId }: CategoryFormProps) {
                   name="thumbnail"
                   control={control}
                   render={({ field }) => (
-                    <Field>
-                      <FieldLabel>{t("fieldThumbnail")}</FieldLabel>
-                      <Input {...field} placeholder="https://..." />
-                      {errors.thumbnail && <FieldError>{String(errors.thumbnail.message)}</FieldError>}
-                    </Field>
+                    <ImageUploader
+                      label={t("fieldThumbnail")}
+                      value={field.value || ""}
+                      onChange={field.onChange}
+                      error={errors.thumbnail ? String(errors.thumbnail.message) : undefined}
+                      placeholder="Drop Thumbnail here or click to upload"
+                    />
                   )}
                 />
 
@@ -481,11 +622,13 @@ export function CategoryForm({ nodeId }: CategoryFormProps) {
                   name="icon"
                   control={control}
                   render={({ field }) => (
-                    <Field>
-                      <FieldLabel>{t("fieldIcon")}</FieldLabel>
-                      <Input {...field} placeholder="https://... or vector-slug" />
-                      {errors.icon && <FieldError>{String(errors.icon.message)}</FieldError>}
-                    </Field>
+                    <ImageUploader
+                      label={t("fieldIcon")}
+                      value={field.value || ""}
+                      onChange={field.onChange}
+                      error={errors.icon ? String(errors.icon.message) : undefined}
+                      placeholder="Drop Icon here or click to upload"
+                    />
                   )}
                 />
 
@@ -493,11 +636,13 @@ export function CategoryForm({ nodeId }: CategoryFormProps) {
                   name="banner"
                   control={control}
                   render={({ field }) => (
-                    <Field>
-                      <FieldLabel>{t("fieldBanner")}</FieldLabel>
-                      <Input {...field} placeholder="https://..." />
-                      {errors.banner && <FieldError>{String(errors.banner.message)}</FieldError>}
-                    </Field>
+                    <ImageUploader
+                      label={t("fieldBanner")}
+                      value={field.value || ""}
+                      onChange={field.onChange}
+                      error={errors.banner ? String(errors.banner.message) : undefined}
+                      placeholder="Drop Banner here or click to upload"
+                    />
                   )}
                 />
 
@@ -505,11 +650,13 @@ export function CategoryForm({ nodeId }: CategoryFormProps) {
                   name="coverImage"
                   control={control}
                   render={({ field }) => (
-                    <Field>
-                      <FieldLabel>{t("fieldCoverImage")}</FieldLabel>
-                      <Input {...field} placeholder="https://..." />
-                      {errors.coverImage && <FieldError>{String(errors.coverImage.message)}</FieldError>}
-                    </Field>
+                    <ImageUploader
+                      label={t("fieldCoverImage")}
+                      value={field.value || ""}
+                      onChange={field.onChange}
+                      error={errors.coverImage ? String(errors.coverImage.message) : undefined}
+                      placeholder="Drop Cover Image here or click to upload"
+                    />
                   )}
                 />
 
@@ -554,7 +701,14 @@ export function CategoryForm({ nodeId }: CategoryFormProps) {
                       render={({ field }) => (
                         <Field>
                           <FieldLabel>{t("fieldMetaTitle")}</FieldLabel>
-                          <Input {...field} placeholder="SEO title tag" />
+                          <Input
+                            {...field}
+                            placeholder="SEO title tag"
+                            onChange={(e) => {
+                              setIsMetaTitleTouched(e.target.value !== "")
+                              field.onChange(e.target.value)
+                            }}
+                          />
                         </Field>
                       )}
                     />
@@ -565,7 +719,15 @@ export function CategoryForm({ nodeId }: CategoryFormProps) {
                       render={({ field }) => (
                         <Field>
                           <FieldLabel>{t("fieldMetaDescription")}</FieldLabel>
-                          <Textarea {...field} placeholder="SEO meta description snippet" rows={3} />
+                          <Textarea
+                            {...field}
+                            placeholder="SEO meta description snippet"
+                            rows={3}
+                            onChange={(e) => {
+                              setIsMetaDescriptionTouched(e.target.value !== "")
+                              field.onChange(e.target.value)
+                            }}
+                          />
                         </Field>
                       )}
                     />
@@ -648,14 +810,51 @@ export function CategoryForm({ nodeId }: CategoryFormProps) {
               </div>
               </TabsContent>
 
-              <div className="flex justify-end gap-3 border-t pt-5 dark:border-zinc-800">
-                <Button type="button" variant="outline" onClick={() => router.push("/categories")} disabled={isPending}>
-                  {t("cancel")}
-                </Button>
-                <Button type="submit" disabled={isPending}>
-                  {isPending && <CircleNotchIcon className="size-4 animate-spin mr-2" />}
-                  {t("saveChanges")}
-                </Button>
+              <div className="flex items-center justify-between border-t pt-5 dark:border-zinc-800">
+                <div>
+                  {activeTab !== "basic" ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={handleBack}
+                      disabled={isPending}
+                      className="gap-1.5 cursor-pointer"
+                    >
+                      <ArrowLeftIcon className="size-4" />
+                      {t("back")}
+                    </Button>
+                  ) : (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => router.push("/categories")}
+                      disabled={isPending}
+                      className="cursor-pointer"
+                    >
+                      {t("cancel")}
+                    </Button>
+                  )}
+                </div>
+
+                <div className="flex gap-3">
+                  {activeTab === "seo" ? (
+                    <Button key="save-btn" type="submit" disabled={isPending} className="cursor-pointer">
+                      {isPending && <CircleNotchIcon className="size-4 animate-spin mr-2" />}
+                      {t("saveChanges")}
+                    </Button>
+                  ) : (
+                    <Button
+                      key="next-btn"
+                      type="button"
+                      onClick={handleNext}
+                      disabled={isPending}
+                      className="gap-1.5 cursor-pointer"
+                    >
+                      {t("next")}
+                      <ArrowRightIcon className="size-4" />
+                    </Button>
+                  )}
+                </div>
               </div>
             </form>
           </CardContent>

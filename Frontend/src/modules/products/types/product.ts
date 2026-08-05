@@ -65,6 +65,11 @@ export interface Product {
   createdBy: string
   updatedBy: string
   isDeleted?: boolean
+  fssaiLicenseNo?: string
+  foodType?: "veg" | "non_veg" | "egg" | "n_a"
+  isReturnable?: boolean
+  isCancelable?: boolean
+  isCodAllowed?: boolean
   deletedAt?: string
   deletedBy?: string
   deletedReason?: string
@@ -109,6 +114,11 @@ export interface CreateProductInput {
   availability?: ProductAvailability
   status?: ProductStatus
   variants?: CreateVariantInput[]
+  fssaiLicenseNo?: string
+  foodType?: "veg" | "non_veg" | "egg" | "n_a"
+  isReturnable?: boolean
+  isCancelable?: boolean
+  isCodAllowed?: boolean
 }
 
 export interface UpdateProductInput {
@@ -126,6 +136,11 @@ export interface UpdateProductInput {
   sortOrder?: number
   availability?: ProductAvailability
   status?: ProductStatus
+  fssaiLicenseNo?: string | null
+  foodType?: "veg" | "non_veg" | "egg" | "n_a"
+  isReturnable?: boolean
+  isCancelable?: boolean
+  isCodAllowed?: boolean
 }
 
 export interface UpdateVariantInput {

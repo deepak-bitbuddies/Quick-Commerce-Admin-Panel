@@ -22,7 +22,7 @@ const objectIdRegex = /^[0-9a-fA-F]{24}$/
 
 export const createVariantSchema = z.object({
   name: z.string().min(1, "Variant name is required").max(100).optional(), // auto-generated if omitted
-  unit: z.enum([VariantUnit.GM, VariantUnit.KG, VariantUnit.LITRE, VariantUnit.ML, VariantUnit.PCS]),
+  unit: z.enum([VariantUnit.GM, VariantUnit.KG, VariantUnit.LITRE, VariantUnit.ML, VariantUnit.PCS, VariantUnit.DOZEN, VariantUnit.PACK]),
   unitValue: z.number().positive("Unit value must be positive"),
   sku: z.string().min(1, "SKU is required").max(100).optional(), // auto-generated if omitted
   
@@ -87,6 +87,11 @@ export const createProductSchema = z.object({
   availability: availabilitySchema.default(ProductAvailability.IN_STOCK),
   status: productStatusSchema.default(ProductStatus.DRAFT),
   variants: z.array(createVariantSchema).min(1, "At least one variant must be provided").optional(),
+  fssaiLicenseNo: z.string().max(100).optional(),
+  foodType: z.enum(["veg", "non_veg", "egg", "n_a"]).default("n_a"),
+  isReturnable: z.boolean().default(false),
+  isCancelable: z.boolean().default(true),
+  isCodAllowed: z.boolean().default(true),
 })
 
 export const updateProductSchema = z.object({
@@ -112,11 +117,16 @@ export const updateProductSchema = z.object({
   sortOrder: z.number().int().optional(),
   availability: availabilitySchema.optional(),
   status: productStatusSchema.optional(),
+  fssaiLicenseNo: z.string().max(100).nullable().optional(),
+  foodType: z.enum(["veg", "non_veg", "egg", "n_a"]).optional(),
+  isReturnable: z.boolean().optional(),
+  isCancelable: z.boolean().optional(),
+  isCodAllowed: z.boolean().optional(),
 })
 
 export const updateVariantSchema = z.object({
   name: z.string().min(1).max(100).optional(),
-  unit: z.enum([VariantUnit.GM, VariantUnit.KG, VariantUnit.LITRE, VariantUnit.ML, VariantUnit.PCS]).optional(),
+  unit: z.enum([VariantUnit.GM, VariantUnit.KG, VariantUnit.LITRE, VariantUnit.ML, VariantUnit.PCS, VariantUnit.DOZEN, VariantUnit.PACK]).optional(),
   unitValue: z.number().positive().optional(),
   sku: z.string().min(1).max(100).optional(),
   

@@ -23,6 +23,8 @@ import {
 import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
+import { ImageUploader } from "@/components/ui/image-uploader"
+
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog"
@@ -174,13 +176,11 @@ export function ProductDetailPage({ productId }: ProductDetailPageProps) {
   const [editBadgeIds, setEditBadgeIds] = useState<string[]>([])
   const [editPrimaryImage, setEditPrimaryImage] = useState("")
   const [editGalleryImages, setEditGalleryImages] = useState<string[]>([])
-  const [newEditGalleryUrl, setNewEditGalleryUrl] = useState("")
-
-  const handleAddEditGalleryUrl = () => {
-    if (!newEditGalleryUrl.trim()) return
-    setEditGalleryImages([...editGalleryImages, newEditGalleryUrl.trim()])
-    setNewEditGalleryUrl("")
-  }
+  const [editFoodType, setEditFoodType] = useState<"veg" | "non_veg" | "egg" | "n_a">("n_a")
+  const [editFssaiLicenseNo, setEditFssaiLicenseNo] = useState("")
+  const [editIsReturnable, setEditIsReturnable] = useState(false)
+  const [editIsCancelable, setEditIsCancelable] = useState(true)
+  const [editIsCodAllowed, setEditIsCodAllowed] = useState(true)
 
   const handleRemoveEditGalleryUrl = (idx: number) => {
     const updated = [...editGalleryImages]
@@ -245,6 +245,11 @@ export function ProductDetailPage({ productId }: ProductDetailPageProps) {
       setSeoMetaDescription(product.seo?.metaDescription || "")
       setSeoSlug(product.seo?.slug || "")
       setTagsInput(product.tags?.join(", ") || "")
+      setEditFoodType(product.foodType || "n_a")
+      setEditFssaiLicenseNo(product.fssaiLicenseNo || "")
+      setEditIsReturnable(product.isReturnable ?? false)
+      setEditIsCancelable(product.isCancelable ?? true)
+      setEditIsCodAllowed(product.isCodAllowed ?? true)
     }
   }, [product])
 
@@ -548,6 +553,11 @@ export function ProductDetailPage({ productId }: ProductDetailPageProps) {
       return
     }
 
+    if (editFssaiLicenseNo.trim() && !/^\d{14}$/.test(editFssaiLicenseNo.trim())) {
+      toast.error("FSSAI License number must be exactly 14 digits")
+      return
+    }
+
     const payload = {
       name: editName.trim(),
       description: editDescription.trim(),
@@ -558,6 +568,11 @@ export function ProductDetailPage({ productId }: ProductDetailPageProps) {
       badgeIds: editBadgeIds,
       primaryImage: editPrimaryImage.trim() || null,
       galleryImages: editGalleryImages,
+      foodType: editFoodType,
+      fssaiLicenseNo: editFoodType !== "n_a" && editFssaiLicenseNo.trim() ? editFssaiLicenseNo.trim() : "",
+      isReturnable: editIsReturnable,
+      isCancelable: editIsCancelable,
+      isCodAllowed: editIsCodAllowed,
     }
 
     updateProductMutation.mutate(
@@ -930,30 +945,26 @@ export function ProductDetailPage({ productId }: ProductDetailPageProps) {
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       <div className="space-y-1.5">
-                        <Label htmlFor="edit-primary-image" className="text-xs font-bold">Primary Image URL</Label>
-                        <Input
-                          id="edit-primary-image"
+                        <ImageUploader
+                          label="Primary Image"
                           value={editPrimaryImage}
-                          onChange={(e) => setEditPrimaryImage(e.target.value)}
-                          placeholder="https://example.com/image.jpg"
+                          onChange={(url) => setEditPrimaryImage(url)}
+                          placeholder="Drop Primary Image here or click to upload"
                         />
-                        {editPrimaryImage && editPrimaryImage.startsWith("http") && (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img src={editPrimaryImage} alt="Primary Preview" className="size-20 rounded object-cover border mt-1" />
-                        )}
                       </div>
 
                       <div className="space-y-2">
                         <Label className="text-xs font-bold">Gallery Images</Label>
-                        <div className="flex gap-2">
-                          <Input
-                            placeholder="https://example.com/gallery-image.jpg"
-                            value={newEditGalleryUrl}
-                            onChange={(e) => setNewEditGalleryUrl(e.target.value)}
-                          />
-                          <Button type="button" variant="secondary" onClick={handleAddEditGalleryUrl} className="cursor-pointer h-10">Add</Button>
-                        </div>
-                        <div className="grid grid-cols-4 gap-2 mt-1">
+                        <ImageUploader
+                          value=""
+                          onChange={(url) => {
+                            if (url) {
+                              setEditGalleryImages([...editGalleryImages, url])
+                            }
+                          }}
+                          placeholder="Drop Gallery Image here or click to upload"
+                        />
+                        <div className="grid grid-cols-4 gap-2 mt-2">
                           {editGalleryImages.map((url, idx) => (
                             <div key={idx} className="relative group border rounded overflow-hidden h-12">
                               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -1228,7 +1239,7 @@ export function ProductDetailPage({ productId }: ProductDetailPageProps) {
                             <Button
                               size="sm"
                               className="text-[10px] h-7 px-2.5 cursor-pointer bg-amber-500 text-white"
-                              onClick={() => router.push(`/products/inventory/${v.id}?backUrl=${encodeURIComponent(`/products/${productId}?tab=inventory`)}`)}
+                              onClick={() => router.push(`/products/inventory/${v.id}`)}
                             >
                               Manage Stock
                             </Button>
@@ -1655,6 +1666,8 @@ export function ProductDetailPage({ productId }: ProductDetailPageProps) {
                     { value: "litre", label: "Litres (LITRE)" },
                     { value: "ml", label: "Millilitres (ML)" },
                     { value: "pcs", label: "Pieces (PCS)" },
+                    { value: "dozen", label: "Dozen (DOZEN)" },
+                    { value: "pack", label: "Pack (PACK)" },
                   ]}
                 >
                   <SelectTrigger id="var-unit" className="w-full">
@@ -1666,6 +1679,8 @@ export function ProductDetailPage({ productId }: ProductDetailPageProps) {
                     <SelectItem value="litre">Litres (LITRE)</SelectItem>
                     <SelectItem value="ml">Millilitres (ML)</SelectItem>
                     <SelectItem value="pcs">Pieces (PCS)</SelectItem>
+                    <SelectItem value="dozen">Dozen (DOZEN)</SelectItem>
+                    <SelectItem value="pack">Pack (PACK)</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
@@ -1742,12 +1757,11 @@ export function ProductDetailPage({ productId }: ProductDetailPageProps) {
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="var-img" className="text-xs font-bold">Variant Image URL (Falls back to product if empty)</Label>
-              <Input
-                id="var-img"
-                placeholder="https://example.com/image.jpg"
+              <ImageUploader
+                label="Variant Image (Falls back to product if empty)"
                 value={variantPrimaryImage}
-                onChange={(e) => setVariantPrimaryImage(e.target.value)}
+                onChange={(url) => setVariantPrimaryImage(url)}
+                placeholder="Drop Variant Image here or click to upload"
               />
             </div>
 

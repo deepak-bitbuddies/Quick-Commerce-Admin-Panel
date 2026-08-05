@@ -203,6 +203,11 @@ export async function createProduct(dto: CreateProductDto, createdBy: string): P
     status: dto.status || ProductStatus.DRAFT,
     createdBy,
     updatedBy: createdBy,
+    fssaiLicenseNo: dto.fssaiLicenseNo,
+    foodType: dto.foodType,
+    isReturnable: dto.isReturnable,
+    isCancelable: dto.isCancelable,
+    isCodAllowed: dto.isCodAllowed,
   }
 
   const product = await dbCreateProduct(productData)
@@ -390,6 +395,11 @@ export async function updateProduct(
   if (dto.sortOrder !== undefined) updateData.sortOrder = dto.sortOrder
   if (dto.availability !== undefined) updateData.availability = dto.availability
   if (dto.status !== undefined) updateData.status = dto.status
+  if (dto.fssaiLicenseNo !== undefined) updateData.fssaiLicenseNo = dto.fssaiLicenseNo === null ? undefined : dto.fssaiLicenseNo
+  if (dto.foodType !== undefined) updateData.foodType = dto.foodType
+  if (dto.isReturnable !== undefined) updateData.isReturnable = dto.isReturnable
+  if (dto.isCancelable !== undefined) updateData.isCancelable = dto.isCancelable
+  if (dto.isCodAllowed !== undefined) updateData.isCodAllowed = dto.isCodAllowed
 
   if (dto.seo) {
     updateData.seo = {
