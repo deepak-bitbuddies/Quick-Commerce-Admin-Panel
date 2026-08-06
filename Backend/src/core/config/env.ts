@@ -30,6 +30,8 @@ const envSchema = z.object({
   CLOUDINARY_CLOUD_NAME: z.string().optional(),
   CLOUDINARY_API_KEY: z.string().optional(),
   CLOUDINARY_API_SECRET: z.string().optional(),
+
+  DEFAULT_PAGE_SIZE: z.coerce.number().int().positive().default(10),
 })
 
 const parsed = envSchema.safeParse(process.env)

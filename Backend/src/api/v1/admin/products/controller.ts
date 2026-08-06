@@ -11,6 +11,7 @@ import {
   addVariant,
   updateVariant,
   deleteVariant,
+  permanentlyDeleteVariant,
   duplicateVariant,
   syncStockFromCsv,
   adjustVariantStock,
@@ -84,6 +85,7 @@ export async function listProductsHandler(
       total: result.total,
       page: result.page,
       limit: result.limit,
+      pageSize: result.pageSize ?? result.limit,
     },
   )
 }
@@ -174,10 +176,19 @@ export async function deleteVariantHandler(
   reply: FastifyReply,
 ): Promise<void> {
   const { variantId } = validateSchema(variantIdParamsSchema, request.params) as { variantId: string }
-  
-  await deleteVariant(variantId)
-  
-  sendSuccess(reply, null, "Variant soft-deleted successfully")
+  const { permanent } = request.query as { permanent?: string | boolean }
+
+  console.log(`[DELETE_VARIANT] ID: ${variantId}, Query permanent: ${permanent}, isPermanent: ${permanent === "true" || permanent === true}`)
+
+  const isPermanent = permanent === "true" || permanent === true
+
+  if (isPermanent) {
+    await permanentlyDeleteVariant(variantId)
+    sendSuccess(reply, null, "Variant permanently deleted successfully")
+  } else {
+    await deleteVariant(variantId)
+    sendSuccess(reply, null, "Variant soft-deleted successfully")
+  }
 }
 
 export async function duplicateVariantHandler(
@@ -498,6 +509,7 @@ export async function listPublicProductsHandler(
       total: result.total,
       page: result.page,
       limit: result.limit,
+      pageSize: result.pageSize ?? result.limit,
     },
   )
 }
@@ -514,9 +526,11 @@ export async function getPublicProductHandler(
     return
   }
 
+  const visibleVariants = result.variants.filter((v: any) => !v.isDeleted)
+
   sendSuccess(
     reply,
-    toProductResponseDto(result.product, result.variants),
+    toProductResponseDto(result.product, visibleVariants),
     "Public product details fetched successfully",
   )
 }

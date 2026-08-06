@@ -39,6 +39,7 @@ export function toVariantResponseDto(
     isDefault: variant.isDefault ?? false,
     availability: variant.availability as any,
     status: variant.status as any,
+    isDeleted: variant.isDeleted ?? false,
     createdAt: variant.createdAt,
     updatedAt: variant.updatedAt,
     createdBy: variant.createdBy,

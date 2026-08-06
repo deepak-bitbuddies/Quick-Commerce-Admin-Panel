@@ -23,11 +23,23 @@ import type {
 export async function getProducts(
   params: ProductListParams = {}
 ): Promise<ProductListResult> {
+  const mappedParams: Record<string, any> = { ...params }
+  if (mappedParams.pageSize !== undefined) {
+    mappedParams.limit = mappedParams.pageSize
+    delete mappedParams.pageSize
+  }
+
   const { data } = await api.get<{
     data: Product[]
     meta: ProductListResult["meta"]
-  }>("/products", { params })
-  return { products: data.data, meta: data.meta }
+  }>("/products", { params: mappedParams })
+
+  const meta = {
+    ...data.meta,
+    pageSize: data.meta.limit ?? params.pageSize ?? 10,
+  }
+
+  return { products: data.data, meta }
 }
 
 export async function getProduct(productId: string): Promise<Product> {
@@ -84,8 +96,10 @@ export async function updateVariant(
   return data.data
 }
 
-export async function deleteVariant(variantId: string): Promise<void> {
-  await api.delete(`/products/variants/${variantId}`)
+export async function deleteVariant(variantId: string, permanent?: boolean): Promise<void> {
+  await api.delete(`/products/variants/${variantId}`, {
+    params: permanent ? { permanent: true } : undefined,
+  })
 }
 
 export async function duplicateVariant(variantId: string): Promise<ProductVariant> {

@@ -249,13 +249,13 @@ export function ProductForm({ redirectPath = "/products" }: { redirectPath?: str
                     <Select
                       value={field.value}
                       onValueChange={field.onChange}
-                      items={categoriesData?.nodes.map((c) => ({ value: c.id, label: c.name })) ?? []}
+                      items={categoriesData?.nodes?.map((c) => ({ value: c.id, label: c.name })) ?? []}
                     >
                       <SelectTrigger id={field.name} className="w-full">
                         <SelectValue placeholder="Select Category" />
                       </SelectTrigger>
                       <SelectContent>
-                        {categoriesData?.nodes.map((c) => (
+                        {categoriesData?.nodes?.map((c) => (
                           <SelectItem key={c.id} value={c.id}>
                             {c.name}
                           </SelectItem>
@@ -277,13 +277,13 @@ export function ProductForm({ redirectPath = "/products" }: { redirectPath?: str
                     <Select
                       value={field.value}
                       onValueChange={field.onChange}
-                      items={brandsData?.brands.map((b) => ({ value: b.id, label: b.name })) ?? []}
+                      items={brandsData?.brands?.map((b) => ({ value: b.id, label: b.name })) ?? []}
                     >
                       <SelectTrigger id={field.name} className="w-full">
                         <SelectValue placeholder="Select Brand" />
                       </SelectTrigger>
                       <SelectContent>
-                        {brandsData?.brands.map((b) => (
+                        {brandsData?.brands?.map((b) => (
                           <SelectItem key={b.id} value={b.id}>
                             {b.name}
                           </SelectItem>
@@ -406,7 +406,7 @@ export function ProductForm({ redirectPath = "/products" }: { redirectPath?: str
                     <Select
                       value={field.value}
                       onValueChange={field.onChange}
-                      items={taxRatesData?.nodes.map((tr) => ({
+                      items={taxRatesData?.nodes?.map((tr) => ({
                         value: tr.id,
                         label: `${tr.name} (CGST: ${tr.cgst}%, SGST: ${tr.sgst}%, IGST: ${tr.igst}%)`,
                       })) ?? []}
@@ -415,7 +415,7 @@ export function ProductForm({ redirectPath = "/products" }: { redirectPath?: str
                         <SelectValue placeholder="Select a tax rate..." />
                       </SelectTrigger>
                       <SelectContent>
-                        {taxRatesData?.nodes.map((tr) => (
+                        {taxRatesData?.nodes?.map((tr) => (
                           <SelectItem key={tr.id} value={tr.id}>
                             {tr.name} (CGST: {tr.cgst}%, SGST: {tr.sgst}%, IGST: {tr.igst}%)
                           </SelectItem>

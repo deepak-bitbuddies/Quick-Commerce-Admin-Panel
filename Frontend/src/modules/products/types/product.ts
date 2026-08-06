@@ -29,6 +29,7 @@ export interface ProductVariant {
   isDefault: boolean
   availability: ProductAvailability
   status: VariantStatus
+  isDeleted?: boolean
   createdAt: string
   updatedAt: string
   createdBy: string
@@ -163,6 +164,7 @@ export interface UpdateVariantInput {
   isDefault?: boolean
   availability?: ProductAvailability
   status?: VariantStatus
+  isDeleted?: boolean
 }
 
 export interface ProductListParams {

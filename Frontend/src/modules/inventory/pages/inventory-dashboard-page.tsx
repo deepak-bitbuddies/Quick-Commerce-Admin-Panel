@@ -241,12 +241,12 @@ export function InventoryDashboardPage() {
 
   const categoryOptions = [
     { label: "All Categories", value: "all" },
-    ...(categoriesData?.nodes.map((c) => ({ label: c.name, value: c.id })) || []),
+    ...(categoriesData?.nodes?.map((c) => ({ label: c.name, value: c.id })) || []),
   ]
 
   const brandOptions = [
     { label: "All Brands", value: "all" },
-    ...(brandsData?.brands.map((b) => ({ label: b.name, value: b.id })) || []),
+    ...(brandsData?.brands?.map((b) => ({ label: b.name, value: b.id })) || []),
   ]
 
   return (

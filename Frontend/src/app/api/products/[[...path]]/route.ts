@@ -90,8 +90,8 @@ export async function DELETE(request: NextRequest, { params }: RouteContext) {
   const { path } = await params
   const pathSegment = path ? `/${path.join("/")}` : ""
   const { searchParams } = new URL(request.url)
-  const reason = searchParams.get("reason") || ""
-  const backendPath = `/api/v1/admin/products${pathSegment}${reason ? `?reason=${encodeURIComponent(reason)}` : ""}`
+  const queryString = searchParams.toString()
+  const backendPath = `/api/v1/admin/products${pathSegment}${queryString ? `?${queryString}` : ""}`
 
   try {
     const data = await backendFetch<unknown>(backendPath, {

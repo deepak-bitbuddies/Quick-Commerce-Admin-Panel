@@ -37,6 +37,7 @@ import { TaxRateModel } from "../tax-rates/model.js"
 import { ConflictError, NotFoundError, ValidationError } from "../../../../shared/errors/index.js"
 import { ProductModel, VariantModel, type ProductDocument, type VariantDocument, type StockTransactionDocument } from "./model.js"
 import { BadgeModel } from "../badges/model.js"
+import { env } from "../../../../core/config/env.js"
 
 export interface ProductWithVariants {
   product: ProductDocument
@@ -48,6 +49,7 @@ export interface PaginatedProducts {
   total: number
   page: number
   limit: number
+  pageSize?: number
 }
 
 export interface StockSyncResult {
@@ -305,8 +307,9 @@ export async function listProducts(filters: ListProductsFilters): Promise<Pagina
   return {
     products: productListWithVariants,
     total,
-    page: filters.page,
-    limit: filters.limit,
+    page: filters.page ?? 1,
+    limit: filters.limit ?? filters.pageSize ?? env.DEFAULT_PAGE_SIZE,
+    pageSize: filters.pageSize ?? filters.limit ?? env.DEFAULT_PAGE_SIZE,
   }
 }
 
@@ -324,7 +327,7 @@ export async function getProductById(productId: string): Promise<ProductWithVari
     throw new NotFoundError(`Product with ID '${productId}' not found`)
   }
 
-  const variants = await findVariantsByProductId(productObjectId, product.isDeleted)
+  const variants = await findVariantsByProductId(productObjectId, "all")
   return { product, variants }
 }
 
@@ -577,7 +580,7 @@ export async function updateVariant(
   }
 
   const variantObjectId = new Types.ObjectId(variantId)
-  const variant = await findVariantById(variantObjectId)
+  const variant = await VariantModel.findOne({ _id: variantObjectId })
   if (!variant) {
     throw new NotFoundError(`Variant with ID '${variantId}' not found`)
   }
@@ -615,6 +618,7 @@ export async function updateVariant(
   if (dto.isDefault !== undefined) updateData.isDefault = dto.isDefault
   if (dto.availability !== undefined) updateData.availability = dto.availability
   if (dto.status !== undefined) updateData.status = dto.status
+  if (dto.isDeleted !== undefined) updateData.isDeleted = dto.isDeleted
 
   const appStock = dto.appStock !== undefined ? dto.appStock : (variant.inventory?.appStock ?? 0)
   const localStock = dto.localStock !== undefined ? dto.localStock : (variant.inventory?.localStock ?? 0)
@@ -684,7 +688,7 @@ export async function deleteVariant(variantId: string): Promise<void> {
   }
 
   const variantObjectId = new Types.ObjectId(variantId)
-  const exists = await findVariantById(variantObjectId)
+  const exists = await VariantModel.findOne({ _id: variantObjectId })
   if (!exists) {
     throw new NotFoundError(`Variant with ID '${variantId}' not found`)
   }
@@ -693,6 +697,21 @@ export async function deleteVariant(variantId: string): Promise<void> {
     status: VariantStatus.INACTIVE,
     isDeleted: true
   })
+}
+
+/**
+ * Permanently deletes a variant SKU.
+ */
+export async function permanentlyDeleteVariant(variantId: string): Promise<void> {
+  if (!Types.ObjectId.isValid(variantId)) {
+    throw new ValidationError("Invalid variant ID format")
+  }
+
+  const variantObjectId = new Types.ObjectId(variantId)
+  const result = await VariantModel.deleteOne({ _id: variantObjectId })
+  if (result.deletedCount === 0) {
+    throw new NotFoundError(`Variant with ID '${variantId}' not found`)
+  }
 }
 
 /**

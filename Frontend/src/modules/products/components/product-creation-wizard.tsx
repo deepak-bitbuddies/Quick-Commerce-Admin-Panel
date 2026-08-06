@@ -58,6 +58,8 @@ export function ProductCreationWizard() {
   const router = useRouter()
   const createMutation = useCreateProductMutation()
   const [currentStep, setCurrentStep] = React.useState(1)
+  const [uploadsInProgress, setUploadsInProgress] = React.useState<Record<string, boolean>>({})
+  const isImageUploading = Object.values(uploadsInProgress).some(Boolean)
 
   // Dropdown lists
   const { data: categoriesData } = useCategoriesQuery({ page: 1, pageSize: 100 })
@@ -318,13 +320,13 @@ export function ProductCreationWizard() {
                         <Select
                           value={field.value}
                           onValueChange={field.onChange}
-                          items={categoriesData?.nodes.map((c: any) => ({ value: c.id, label: c.name })) ?? []}
+                          items={categoriesData?.nodes?.map((c: any) => ({ value: c.id, label: c.name })) ?? []}
                         >
                           <SelectTrigger id="categoryId" className="w-full">
                             <SelectValue placeholder="Select Category..." />
                           </SelectTrigger>
                           <SelectContent>
-                            {categoriesData?.nodes.map((c: any) => (
+                            {categoriesData?.nodes?.map((c: any) => (
                               <SelectItem key={c.id} value={c.id}>
                                 {c.name}
                               </SelectItem>
@@ -343,7 +345,7 @@ export function ProductCreationWizard() {
                     control={control}
                     render={({ field }) => {
                       const categoryIdValue = watch("categoryId")
-                      const subOptions = categoriesData?.nodes.filter(
+                      const subOptions = categoriesData?.nodes?.filter(
                         (c: any) => c.parentId === categoryIdValue && categoryIdValue !== ""
                       ) || []
                       return (
@@ -386,13 +388,13 @@ export function ProductCreationWizard() {
                         <Select
                           value={field.value}
                           onValueChange={field.onChange}
-                          items={brandsData?.brands.map((b: any) => ({ value: b.id, label: b.name })) ?? []}
+                          items={brandsData?.brands?.map((b: any) => ({ value: b.id, label: b.name })) ?? []}
                         >
                           <SelectTrigger id="brandId" className="w-full">
                             <SelectValue placeholder="Select Brand..." />
                           </SelectTrigger>
                           <SelectContent>
-                            {brandsData?.brands.map((b: any) => (
+                            {brandsData?.brands?.map((b: any) => (
                               <SelectItem key={b.id} value={b.id}>
                                 {b.name}
                               </SelectItem>
@@ -416,7 +418,7 @@ export function ProductCreationWizard() {
                         <Select
                           value={field.value}
                           onValueChange={field.onChange}
-                          items={taxRatesData?.nodes.map((t: any) => ({
+                          items={taxRatesData?.nodes?.map((t: any) => ({
                             value: t.id,
                             label: `${t.name} (${t.igst}%)`,
                           })) ?? []}
@@ -425,7 +427,7 @@ export function ProductCreationWizard() {
                             <SelectValue placeholder="Select Tax Rate..." />
                           </SelectTrigger>
                           <SelectContent>
-                            {taxRatesData?.nodes.map((t: any) => (
+                            {taxRatesData?.nodes?.map((t: any) => (
                               <SelectItem key={t.id} value={t.id}>
                                 {t.name} ({t.igst}%)
                               </SelectItem>
@@ -442,7 +444,7 @@ export function ProductCreationWizard() {
                   <Field>
                     <FieldLabel>Product Badges</FieldLabel>
                     <div className="grid grid-cols-2 md:grid-cols-4 gap-3 p-3 border rounded-lg bg-zinc-50 dark:bg-zinc-900/50">
-                      {badgesData?.badges.map((badge: any) => (
+                      {badgesData?.badges?.map((badge: any) => (
                         <label key={badge.id} className="flex items-center gap-2 cursor-pointer text-xs font-semibold select-none">
                           <Checkbox
                             checked={(formValues.badgeIds || []).includes(badge.id)}
@@ -500,6 +502,7 @@ export function ProductCreationWizard() {
                         onChange={field.onChange}
                         error={fieldState.invalid ? fieldState.error?.message : undefined}
                         placeholder="Drop Primary Image here or click to upload"
+                        onUploadStateChange={(isUploading) => setUploadsInProgress(prev => ({ ...prev, primaryImage: isUploading }))}
                       />
                     )}
                   />
@@ -516,6 +519,7 @@ export function ProductCreationWizard() {
                         }
                       }}
                       placeholder="Drop Gallery Image here or click to upload"
+                      onUploadStateChange={(isUploading) => setUploadsInProgress(prev => ({ ...prev, gallery: isUploading }))}
                     />
 
                     <div className="grid grid-cols-2 md:grid-cols-5 gap-3 mt-2">
@@ -1111,13 +1115,13 @@ export function ProductCreationWizard() {
                   <div>
                     <span className="text-xs text-muted-foreground block">Selected Category</span>
                     <strong className="text-foreground">
-                      {categoriesData?.nodes.find((c: any) => c.id === formValues.categoryId)?.name || "N/A"}
+                      {categoriesData?.nodes?.find((c: any) => c.id === formValues.categoryId)?.name || "N/A"}
                     </strong>
                   </div>
                   <div>
                     <span className="text-xs text-muted-foreground block">Tax Rate</span>
                     <strong className="text-foreground">
-                      {taxRatesData?.nodes.find((t: any) => t.id === formValues.taxId)?.name || "N/A"}
+                      {taxRatesData?.nodes?.find((t: any) => t.id === formValues.taxId)?.name || "N/A"}
                     </strong>
                   </div>
                   <div>
@@ -1221,7 +1225,7 @@ export function ProductCreationWizard() {
         </Button>
 
         {currentStep < 6 ? (
-          <Button type="button" onClick={handleNext} className="cursor-pointer">
+          <Button type="button" onClick={handleNext} disabled={isImageUploading} className="cursor-pointer">
             Next step <ArrowRightIcon className="ml-1.5 size-4" />
           </Button>
         ) : (
@@ -1229,7 +1233,7 @@ export function ProductCreationWizard() {
             <Button
               type="button"
               variant="outline"
-              disabled={createMutation.isPending}
+              disabled={createMutation.isPending || isImageUploading}
               onClick={() => saveProduct("draft")}
               className="cursor-pointer border-amber-500 text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-950/20"
             >
@@ -1240,7 +1244,7 @@ export function ProductCreationWizard() {
             </Button>
             <Button
               type="button"
-              disabled={createMutation.isPending}
+              disabled={createMutation.isPending || isImageUploading}
               onClick={() => saveProduct("active")}
               className="cursor-pointer bg-amber-500 hover:bg-amber-600 text-white font-bold"
             >

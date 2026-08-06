@@ -21,6 +21,7 @@ import {
   CircleNotchIcon,
 } from "@phosphor-icons/react"
 import { toast } from "sonner"
+import { cn } from "@/lib/utils"
 
 import { Button } from "@/components/ui/button"
 import { ImageUploader } from "@/components/ui/image-uploader"
@@ -132,13 +133,24 @@ export function ProductDetailPage({ productId }: ProductDetailPageProps) {
 
   // Variant Stock History selection
   const [selectedVariantIdForHistory, setSelectedVariantIdForHistory] = useState<string>("")
+  const [showArchivedVariants, setShowArchivedVariants] = useState(false)
   const { data: stockHistory, isLoading: isHistoryLoading } = useStockHistoryQuery(selectedVariantIdForHistory)
 
+  const activeVariants = (product?.variants || []).filter(v => !v.isDeleted)
+  const displayedVariants = (product?.variants || []).filter((v) =>
+    showArchivedVariants ? v.isDeleted === true : !v.isDeleted
+  )
+
   useEffect(() => {
-    if (product?.variants && product.variants.length > 0 && !selectedVariantIdForHistory) {
-      setSelectedVariantIdForHistory(product.variants[0].id)
+    if (displayedVariants.length > 0) {
+      const isSelectedStillDisplayed = displayedVariants.some(v => v.id === selectedVariantIdForHistory)
+      if (!isSelectedStillDisplayed) {
+        setSelectedVariantIdForHistory(displayedVariants[0].id)
+      }
+    } else {
+      setSelectedVariantIdForHistory("")
     }
-  }, [product, selectedVariantIdForHistory])
+  }, [displayedVariants, selectedVariantIdForHistory])
 
   const updateProductMutation = useUpdateProductMutation()
   const deleteProductMutation = useDeleteProductMutation()
@@ -174,8 +186,12 @@ export function ProductDetailPage({ productId }: ProductDetailPageProps) {
   const [editBrandId, setEditBrandId] = useState("")
   const [editTaxId, setEditTaxId] = useState("")
   const [editBadgeIds, setEditBadgeIds] = useState<string[]>([])
+  const [editHasFssaiLicense, setEditHasFssaiLicense] = useState(false)
   const [editPrimaryImage, setEditPrimaryImage] = useState("")
   const [editGalleryImages, setEditGalleryImages] = useState<string[]>([])
+  const [uploadsInProgress, setUploadsInProgress] = useState<Record<string, boolean>>({})
+  const isImageUploading = Object.values(uploadsInProgress).some(Boolean)
+  const [variantImageUploading, setVariantImageUploading] = useState(false)
   const [editFoodType, setEditFoodType] = useState<"veg" | "non_veg" | "egg" | "n_a">("n_a")
   const [editFssaiLicenseNo, setEditFssaiLicenseNo] = useState("")
   const [editIsReturnable, setEditIsReturnable] = useState(false)
@@ -209,6 +225,8 @@ export function ProductDetailPage({ productId }: ProductDetailPageProps) {
   const [variantPrimaryImage, setVariantPrimaryImage] = useState("")
   const [variantIsDefault, setVariantIsDefault] = useState(false)
   const [variantSortOrder, setVariantSortOrder] = useState("0")
+  const [variantMinStock, setVariantMinStock] = useState("0")
+  const [variantReorderLevel, setVariantReorderLevel] = useState("0")
 
   // FAQ Modal states
   const [faqModalOpen, setFaqModalOpen] = useState(false)
@@ -247,6 +265,7 @@ export function ProductDetailPage({ productId }: ProductDetailPageProps) {
       setTagsInput(product.tags?.join(", ") || "")
       setEditFoodType(product.foodType || "n_a")
       setEditFssaiLicenseNo(product.fssaiLicenseNo || "")
+      setEditHasFssaiLicense(Boolean(product.fssaiLicenseNo))
       setEditIsReturnable(product.isReturnable ?? false)
       setEditIsCancelable(product.isCancelable ?? true)
       setEditIsCodAllowed(product.isCodAllowed ?? true)
@@ -277,9 +296,9 @@ export function ProductDetailPage({ productId }: ProductDetailPageProps) {
     )
   }
 
-  const category = categoriesData?.nodes.find((c) => c.id === product.categoryId)
-  const subCategory = categoriesData?.nodes.find((c) => c.id === product.subCategoryId)
-  const brand = brandsData?.brands.find((b) => b.id === product.brandId)
+  const category = categoriesData?.nodes?.find((c) => c.id === product.categoryId)
+  const subCategory = categoriesData?.nodes?.find((c) => c.id === product.subCategoryId)
+  const brand = brandsData?.brands?.find((b) => b.id === product.brandId)
   const activeBadges = badgesData?.badges || []
   const productBadges = product.badgeIds ? activeBadges.filter((b) => product.badgeIds.includes(b.id)) : []
 
@@ -553,7 +572,7 @@ export function ProductDetailPage({ productId }: ProductDetailPageProps) {
       return
     }
 
-    if (editFssaiLicenseNo.trim() && !/^\d{14}$/.test(editFssaiLicenseNo.trim())) {
+    if (editHasFssaiLicense && editFssaiLicenseNo.trim() && !/^\d{14}$/.test(editFssaiLicenseNo.trim())) {
       toast.error("FSSAI License number must be exactly 14 digits")
       return
     }
@@ -569,7 +588,7 @@ export function ProductDetailPage({ productId }: ProductDetailPageProps) {
       primaryImage: editPrimaryImage.trim() || null,
       galleryImages: editGalleryImages,
       foodType: editFoodType,
-      fssaiLicenseNo: editFoodType !== "n_a" && editFssaiLicenseNo.trim() ? editFssaiLicenseNo.trim() : "",
+      fssaiLicenseNo: editHasFssaiLicense && editFssaiLicenseNo.trim() ? editFssaiLicenseNo.trim() : "",
       isReturnable: editIsReturnable,
       isCancelable: editIsCancelable,
       isCodAllowed: editIsCodAllowed,
@@ -647,6 +666,8 @@ export function ProductDetailPage({ productId }: ProductDetailPageProps) {
       setVariantPrimaryImage(v.primaryImage || "")
       setVariantIsDefault(v.isDefault)
       setVariantSortOrder(String(v.sortOrder))
+      setVariantMinStock(String(v.inventory?.minStock ?? 0))
+      setVariantReorderLevel(String(v.inventory?.reorderLevel ?? 0))
     } else {
       setEditingVariant(null)
       setVariantUnit("gm")
@@ -662,6 +683,8 @@ export function ProductDetailPage({ productId }: ProductDetailPageProps) {
       setVariantPrimaryImage("")
       setVariantIsDefault(false)
       setVariantSortOrder(String(product.variants?.length || 0))
+      setVariantMinStock("0")
+      setVariantReorderLevel("0")
     }
     setVariantModalOpen(true)
   }
@@ -702,6 +725,8 @@ export function ProductDetailPage({ productId }: ProductDetailPageProps) {
       primaryImage: variantPrimaryImage.trim() || undefined,
       isDefault: variantIsDefault,
       sortOrder: parseInt(variantSortOrder) || 0,
+      minStock: parseInt(variantMinStock) || 0,
+      reorderLevel: parseInt(variantReorderLevel) || 0,
     }
 
     if (editingVariant) {
@@ -763,6 +788,38 @@ export function ProductDetailPage({ productId }: ProductDetailPageProps) {
         }
       )
     }
+  }
+
+  // Permanently Delete Variant
+  const handlePermanentlyDeleteVariant = (v: ProductVariant) => {
+    if (confirm(`CRITICAL WARNING: Are you sure you want to PERMANENTLY delete variant SKU: ${v.sku}? This action CANNOT be undone and will erase all data for this SKU.`)) {
+      deleteVariantMutation.mutate(
+        { variantId: v.id, productId: product.id, permanent: true },
+        {
+          onSuccess: () => {
+            toast.success("Variant SKU permanently deleted")
+          },
+          onError: (err: ApiErrorPayload) => {
+            toast.error(err.message || "Failed to permanently delete variant")
+          },
+        }
+      )
+    }
+  }
+
+  // Restore Variant
+  const handleRestoreVariant = (v: ProductVariant) => {
+    updateVariantMutation.mutate(
+      { variantId: v.id, productId: product.id, input: { isDeleted: false, status: "active" } },
+      {
+        onSuccess: () => {
+          toast.success("Variant SKU restored successfully")
+        },
+        onError: (err: ApiErrorPayload) => {
+          toast.error(err.message || "Failed to restore variant")
+        },
+      }
+    )
   }
 
   // Auto SKU trigger when unit or value changes in modal
@@ -831,7 +888,7 @@ export function ProductDetailPage({ productId }: ProductDetailPageProps) {
               className="h-auto flex-none rounded-none border-x-0 border-t-0 border-b-2 border-transparent px-4 py-2.5 text-xs font-bold capitalize whitespace-nowrap text-zinc-500 shadow-none transition-all hover:text-zinc-700 data-active:border-amber-500 data-active:bg-transparent data-active:font-extrabold data-active:text-amber-600 data-active:shadow-none dark:hover:text-zinc-300 dark:data-active:text-amber-400"
             >
               {tab}
-              {tab === "variants" && ` (${product.variants?.length ?? 0})`}
+              {tab === "variants" && ` (${displayedVariants.length})`}
               {tab === "faqs" && ` (${faqs?.length ?? 0})`}
               {tab === "reviews" && ` (${reviews?.length ?? 0})`}
             </TabsTrigger>
@@ -865,13 +922,13 @@ export function ProductDetailPage({ productId }: ProductDetailPageProps) {
                         <Select
                           value={editCategoryId}
                           onValueChange={(val) => setEditCategoryId(val ?? "")}
-                          items={categoriesData?.nodes.map((c: any) => ({ value: c.id, label: c.name })) ?? []}
+                          items={categoriesData?.nodes?.map((c: any) => ({ value: c.id, label: c.name })) ?? []}
                         >
                           <SelectTrigger id="edit-cat" className="w-full">
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
-                            {categoriesData?.nodes.map((c: any) => (
+                            {categoriesData?.nodes?.map((c: any) => (
                               <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
                             ))}
                           </SelectContent>
@@ -883,13 +940,13 @@ export function ProductDetailPage({ productId }: ProductDetailPageProps) {
                         <Select
                           value={editBrandId}
                           onValueChange={(val) => setEditBrandId(val ?? "")}
-                          items={brandsData?.brands.map((b: any) => ({ value: b.id, label: b.name })) ?? []}
+                          items={brandsData?.brands?.map((b: any) => ({ value: b.id, label: b.name })) ?? []}
                         >
                           <SelectTrigger id="edit-brand" className="w-full">
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
-                            {brandsData?.brands.map((b: any) => (
+                            {brandsData?.brands?.map((b: any) => (
                               <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>
                             ))}
                           </SelectContent>
@@ -903,13 +960,13 @@ export function ProductDetailPage({ productId }: ProductDetailPageProps) {
                         <Select
                           value={editTaxId}
                           onValueChange={(val) => setEditTaxId(val ?? "")}
-                          items={taxRatesData?.nodes.map((t: any) => ({ value: t.id, label: `${t.name} (${t.igst}%)` })) ?? []}
+                          items={taxRatesData?.nodes?.map((t: any) => ({ value: t.id, label: `${t.name} (${t.igst}%)` })) ?? []}
                         >
                           <SelectTrigger id="edit-tax" className="w-full">
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
-                            {taxRatesData?.nodes.map((t: any) => (
+                            {taxRatesData?.nodes?.map((t: any) => (
                               <SelectItem key={t.id} value={t.id}>{t.name} ({t.igst}%)</SelectItem>
                             ))}
                           </SelectContent>
@@ -950,6 +1007,7 @@ export function ProductDetailPage({ productId }: ProductDetailPageProps) {
                           value={editPrimaryImage}
                           onChange={(url) => setEditPrimaryImage(url)}
                           placeholder="Drop Primary Image here or click to upload"
+                          onUploadStateChange={(isUploading) => setUploadsInProgress(prev => ({ ...prev, primary: isUploading }))}
                         />
                       </div>
 
@@ -963,6 +1021,7 @@ export function ProductDetailPage({ productId }: ProductDetailPageProps) {
                             }
                           }}
                           placeholder="Drop Gallery Image here or click to upload"
+                          onUploadStateChange={(isUploading) => setUploadsInProgress(prev => ({ ...prev, gallery: isUploading }))}
                         />
                         <div className="grid grid-cols-4 gap-2 mt-2">
                           {editGalleryImages.map((url, idx) => (
@@ -982,14 +1041,144 @@ export function ProductDetailPage({ productId }: ProductDetailPageProps) {
                       </div>
                     </div>
 
-                    <div className="space-y-1.5">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 border-t pt-4 dark:border-zinc-800">
+                      <div className="space-y-2">
+                        <Label className="text-xs font-bold block">Requires FSSAI License?</Label>
+                        <div className="flex gap-2">
+                          <Button
+                            type="button"
+                            variant={editHasFssaiLicense ? "default" : "outline"}
+                            onClick={() => setEditHasFssaiLicense(true)}
+                            className={cn(
+                              "w-20 font-bold transition-all cursor-pointer",
+                              editHasFssaiLicense ? "bg-amber-500 hover:bg-amber-600 text-white border-amber-500" : ""
+                            )}
+                          >
+                            Yes
+                          </Button>
+                          <Button
+                            type="button"
+                            variant={!editHasFssaiLicense ? "default" : "outline"}
+                            onClick={() => {
+                              setEditHasFssaiLicense(false)
+                              setEditFssaiLicenseNo("")
+                            }}
+                            className={cn(
+                              "w-20 font-bold transition-all cursor-pointer",
+                              !editHasFssaiLicense ? "bg-zinc-600 hover:bg-zinc-700 text-white border-zinc-600" : ""
+                            )}
+                          >
+                            No
+                          </Button>
+                        </div>
+                      </div>
+
+                      <div className="space-y-1.5">
+                        {editHasFssaiLicense && (
+                          <div className="animate-in fade-in duration-200 space-y-1.5">
+                            <Label htmlFor="edit-fssai" className="text-xs font-bold">FSSAI License No. (14-digit) *</Label>
+                            <Input
+                              id="edit-fssai"
+                              value={editFssaiLicenseNo}
+                              onChange={(e) => setEditFssaiLicenseNo(e.target.value)}
+                              placeholder="Enter 14-digit FSSAI number"
+                            />
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 border-t pt-4 dark:border-zinc-800">
+                      <div className="space-y-1.5">
+                        <Label htmlFor="edit-foodtype" className="text-xs font-bold">Food Classification</Label>
+                        <Select
+                          value={editFoodType}
+                          onValueChange={(val) => setEditFoodType(val as any)}
+                          items={[
+                            { value: "veg", label: "Veg" },
+                            { value: "non_veg", label: "Non-Veg" },
+                            { value: "egg", label: "Contains Egg" },
+                            { value: "n_a", label: "N/A (General)" },
+                          ]}
+                        >
+                          <SelectTrigger id="edit-foodtype" className="w-full">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="veg">Veg</SelectItem>
+                            <SelectItem value="non_veg">Non-Veg</SelectItem>
+                            <SelectItem value="egg">Contains Egg</SelectItem>
+                            <SelectItem value="n_a">N/A (General)</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-4 border-t pt-4 dark:border-zinc-800">
+                      <div className="flex items-center gap-2">
+                        <Checkbox
+                          id="edit-returnable"
+                          checked={editIsReturnable}
+                          onCheckedChange={(checked) => setEditIsReturnable(checked === true)}
+                        />
+                        <Label htmlFor="edit-returnable" className="text-xs font-bold cursor-pointer select-none">Is Returnable?</Label>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <Checkbox
+                          id="edit-cancelable"
+                          checked={editIsCancelable}
+                          onCheckedChange={(checked) => setEditIsCancelable(checked === true)}
+                        />
+                        <Label htmlFor="edit-cancelable" className="text-xs font-bold cursor-pointer select-none">Is Cancelable?</Label>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <Checkbox
+                          id="edit-cod"
+                          checked={editIsCodAllowed}
+                          onCheckedChange={(checked) => setEditIsCodAllowed(checked === true)}
+                        />
+                        <Label htmlFor="edit-cod" className="text-xs font-bold cursor-pointer select-none">COD Allowed?</Label>
+                      </div>
+                    </div>
+
+                    <div className="space-y-1.5 border-t pt-4 dark:border-zinc-800">
+                      <Label className="text-xs font-bold">Product Badges</Label>
+                      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 p-3 border rounded-lg bg-zinc-50 dark:bg-zinc-900/50">
+                        {badgesData?.badges?.map((badge: any) => (
+                          <label key={badge.id} className="flex items-center gap-2 cursor-pointer text-xs font-semibold select-none">
+                            <Checkbox
+                              checked={editBadgeIds.includes(badge.id)}
+                              onCheckedChange={(checked) => {
+                                if (checked) {
+                                  setEditBadgeIds([...editBadgeIds, badge.id])
+                                } else {
+                                  setEditBadgeIds(editBadgeIds.filter((id) => id !== badge.id))
+                                }
+                              }}
+                            />
+                            <span
+                              className="px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wide border"
+                              style={{
+                                backgroundColor: badge.bgColor,
+                                borderColor: badge.borderColor,
+                                color: badge.textColor,
+                              }}
+                            >
+                              {badge.name}
+                            </span>
+                          </label>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="space-y-1.5 border-t pt-4 dark:border-zinc-800">
                       <Label htmlFor="edit-desc" className="text-xs font-bold">Description</Label>
                       <Textarea id="edit-desc" value={editDescription} onChange={(e) => setEditDescription(e.target.value)} rows={4} />
                     </div>
 
                     <div className="flex gap-2 justify-end">
                       <Button variant="outline" size="sm" onClick={() => setIsEditingOverview(false)} className="cursor-pointer">Cancel</Button>
-                      <Button size="sm" onClick={handleUpdateOverview} disabled={updateProductMutation.isPending} className="cursor-pointer bg-amber-500 text-white">
+                      <Button size="sm" onClick={handleUpdateOverview} disabled={updateProductMutation.isPending || isImageUploading} className="cursor-pointer bg-amber-500 text-white">
                         {updateProductMutation.isPending && <CircleNotchIcon className="size-3 animate-spin mr-1" />}
                         Save Changes
                       </Button>
@@ -1026,7 +1215,43 @@ export function ProductDetailPage({ productId }: ProductDetailPageProps) {
                       <div>
                         <Label className="text-xs text-muted-foreground block mb-0.5">Tax Rate</Label>
                         <div className="text-sm font-semibold text-foreground">
-                          {taxRatesData?.nodes.find((t: any) => t.id === product.taxId)?.name || "N/A"}
+                          {taxRatesData?.nodes?.find((t: any) => t.id === product.taxId)?.name || "N/A"}
+                        </div>
+                      </div>
+                    </div>
+
+                    <Separator />
+
+                    <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
+                      <div>
+                        <Label className="text-xs text-muted-foreground block mb-0.5">Food Classification</Label>
+                        <div className="text-sm font-semibold text-foreground">
+                          {product.foodType === "veg" && <span className="text-emerald-600 font-bold">Veg</span>}
+                          {product.foodType === "non_veg" && <span className="text-red-600 font-bold">Non-Veg</span>}
+                          {product.foodType === "egg" && <span className="text-amber-600 font-bold">Egg</span>}
+                          {(product.foodType === "n_a" || !product.foodType) && <span className="text-zinc-500">N/A</span>}
+                        </div>
+                      </div>
+                      <div>
+                        <Label className="text-xs text-muted-foreground block mb-0.5">FSSAI License No.</Label>
+                        <div className="text-sm font-semibold text-foreground">{product.fssaiLicenseNo || "Not Required"}</div>
+                      </div>
+                      <div>
+                        <Label className="text-xs text-muted-foreground block mb-0.5">Return Policy</Label>
+                        <div className="text-sm font-semibold text-foreground">
+                          {product.isReturnable ? <span className="text-emerald-600 font-semibold">Returnable</span> : <span className="text-red-500">Non-Returnable</span>}
+                        </div>
+                      </div>
+                      <div>
+                        <Label className="text-xs text-muted-foreground block mb-0.5">Cancellation Policy</Label>
+                        <div className="text-sm font-semibold text-foreground">
+                          {product.isCancelable ? <span className="text-emerald-600 font-semibold">Cancelable</span> : <span className="text-red-500">Non-Cancelable</span>}
+                        </div>
+                      </div>
+                      <div>
+                        <Label className="text-xs text-muted-foreground block mb-0.5">COD Status</Label>
+                        <div className="text-sm font-semibold text-foreground">
+                          {product.isCodAllowed ? <span className="text-emerald-600 font-semibold">COD Allowed</span> : <span className="text-red-500">COD Disabled</span>}
                         </div>
                       </div>
                     </div>
@@ -1092,14 +1317,37 @@ export function ProductDetailPage({ productId }: ProductDetailPageProps) {
               <CardTitle className="text-sm font-bold uppercase tracking-wider text-zinc-500">Variant SKU Sizing Matrix</CardTitle>
               <p className="text-[10px] text-muted-foreground">Define custom size parameters, cost rates, default SKU toggles, and images.</p>
             </div>
-            <Button size="sm" onClick={() => handleOpenVariantModal()} className="cursor-pointer bg-amber-500 text-white">
-              <PlusIcon className="mr-1.5 size-4" /> Create Variant SKU
-            </Button>
+            <div className="flex items-center gap-4 flex-wrap">
+              <div className="flex items-center gap-2 mr-2">
+                <input
+                  type="checkbox"
+                  id="show-archived-variants"
+                  checked={showArchivedVariants}
+                  onChange={(e) => setShowArchivedVariants(e.target.checked)}
+                  className="rounded border-zinc-350 dark:border-zinc-700 text-amber-500 focus:ring-amber-500 cursor-pointer size-4"
+                />
+                <Label htmlFor="show-archived-variants" className="text-xs font-semibold text-zinc-600 dark:text-zinc-400 cursor-pointer select-none">
+                  Show Archived
+                </Label>
+              </div>
+              <Button size="sm" onClick={() => handleOpenVariantModal()} className="cursor-pointer bg-amber-500 text-white">
+                <PlusIcon className="mr-1.5 size-4" /> Create Variant SKU
+              </Button>
+            </div>
           </CardHeader>
           <CardContent className="p-0">
             {!product.variants || product.variants.length === 0 ? (
               <div className="p-12 text-center text-muted-foreground text-xs">
                 No SKU variants configured for this product master catalog.
+              </div>
+            ) : displayedVariants.length === 0 ? (
+              <div className="p-12 text-center text-muted-foreground text-xs">
+                No active SKU variants configured.
+                {(product.variants || []).some((v) => v.isDeleted) && !showArchivedVariants && (
+                  <p className="mt-1 text-[10px] text-amber-500">
+                    Note: There are archived variants. Check "Show Archived" to view or restore them.
+                  </p>
+                )}
               </div>
             ) : (
               <div className="overflow-x-auto">
@@ -1116,8 +1364,8 @@ export function ProductDetailPage({ productId }: ProductDetailPageProps) {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {product.variants.map((v) => (
-                      <TableRow key={v.id}>
+                    {displayedVariants.map((v) => (
+                      <TableRow key={v.id} className={v.isDeleted ? "opacity-60" : ""}>
                         <TableCell className="p-4 flex items-center gap-3">
                           {/* Fallback image check */}
                           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -1127,7 +1375,14 @@ export function ProductDetailPage({ productId }: ProductDetailPageProps) {
                             className="size-10 object-cover rounded border"
                           />
                           <div>
-                            <span className="font-bold text-foreground block">{getVariantLabel(v.unit, v.unitValue)}</span>
+                            <span className="font-bold text-foreground block">
+                              {getVariantLabel(v.unit, v.unitValue)}
+                              {v.isDeleted && (
+                                <Badge variant="destructive" className="ml-2 text-[9px] uppercase font-bold py-0 h-4 leading-none select-none">
+                                  Archived
+                                </Badge>
+                              )}
+                            </span>
                             <code className="text-[10px] text-muted-foreground font-mono">{v.sku}</code>
                           </div>
                         </TableCell>
@@ -1135,7 +1390,11 @@ export function ProductDetailPage({ productId }: ProductDetailPageProps) {
                         <TableCell className="p-4 text-right font-mono text-zinc-500">₹{(v.mrp / 100).toFixed(2)}</TableCell>
                         <TableCell className="p-4 text-right font-mono font-semibold text-emerald-600">₹{(v.sellingPrice / 100).toFixed(2)}</TableCell>
                         <TableCell className="p-4 text-center">
-                          {v.isDefault ? (
+                          {v.isDeleted ? (
+                            <Badge variant="destructive" className="text-[9px] uppercase font-bold py-0 h-4 leading-none select-none">
+                              Archived
+                            </Badge>
+                          ) : v.isDefault ? (
                             <Badge variant="default" className="text-[9px] uppercase">Default</Badge>
                           ) : (
                             <span className="text-[10px] text-muted-foreground">Secondary</span>
@@ -1152,19 +1411,35 @@ export function ProductDetailPage({ productId }: ProductDetailPageProps) {
                               }
                             />
                             <DropdownMenuContent align="end">
-                              <DropdownMenuItem onClick={() => handleOpenVariantModal(v)} className="cursor-pointer">
-                                <PencilSimpleIcon className="mr-2 size-4" />
-                                Edit Variant
-                              </DropdownMenuItem>
-                              <DropdownMenuItem onClick={() => handleDuplicateVariant(v)} className="cursor-pointer">
-                                <CopyIcon className="mr-2 size-4" />
-                                Duplicate SKU
-                              </DropdownMenuItem>
-                              <DropdownMenuSeparator />
-                              <DropdownMenuItem onClick={() => handleDeleteVariant(v)} className="text-rose-600 cursor-pointer">
-                                <TrashIcon className="mr-2 size-4" />
-                                Archive Variant
-                              </DropdownMenuItem>
+                              {!v.isDeleted ? (
+                                <>
+                                  <DropdownMenuItem onClick={() => handleOpenVariantModal(v)} className="cursor-pointer">
+                                    <PencilSimpleIcon className="mr-2 size-4" />
+                                    Edit Variant
+                                  </DropdownMenuItem>
+                                  <DropdownMenuItem onClick={() => handleDuplicateVariant(v)} className="cursor-pointer">
+                                    <CopyIcon className="mr-2 size-4" />
+                                    Duplicate SKU
+                                  </DropdownMenuItem>
+                                  <DropdownMenuSeparator />
+                                  <DropdownMenuItem onClick={() => handleDeleteVariant(v)} className="text-rose-600 cursor-pointer">
+                                    <TrashIcon className="mr-2 size-4" />
+                                    Archive Variant
+                                  </DropdownMenuItem>
+                                </>
+                              ) : (
+                                <>
+                                  <DropdownMenuItem onClick={() => handleRestoreVariant(v)} className="text-emerald-600 cursor-pointer">
+                                    <ClockIcon className="mr-2 size-4" />
+                                    Restore Variant
+                                  </DropdownMenuItem>
+                                  <DropdownMenuSeparator />
+                                  <DropdownMenuItem onClick={() => handlePermanentlyDeleteVariant(v)} className="text-rose-600 focus:text-rose-700 dark:text-rose-400 dark:focus:text-rose-300 focus:bg-rose-50 dark:focus:bg-rose-950/20 cursor-pointer">
+                                    <TrashIcon className="mr-2 size-4" />
+                                    Delete Permanently
+                                  </DropdownMenuItem>
+                                </>
+                              )}
                             </DropdownMenuContent>
                           </DropdownMenu>
                         </TableCell>
@@ -1181,16 +1456,37 @@ export function ProductDetailPage({ productId }: ProductDetailPageProps) {
       {/* Inventory tab */}
       <TabsContent value="inventory" className="mt-6">
         <Card className="animate-in fade-in duration-200 border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950">
-          <CardHeader className="flex flex-row items-center justify-between border-b pb-4">
+          <CardHeader className="flex flex-row items-center justify-between border-b pb-4 flex-wrap gap-2">
             <div>
               <CardTitle className="text-sm font-bold uppercase tracking-wider text-zinc-500">Inventory allocations</CardTitle>
               <p className="text-[10px] text-muted-foreground">Adjust stock levels or transfer units between digital stores and local shelf pools.</p>
+            </div>
+            <div className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                id="show-archived-variants-inv"
+                checked={showArchivedVariants}
+                onChange={(e) => setShowArchivedVariants(e.target.checked)}
+                className="rounded border-zinc-350 dark:border-zinc-700 text-amber-500 focus:ring-amber-500 cursor-pointer size-4"
+              />
+              <Label htmlFor="show-archived-variants-inv" className="text-xs font-semibold text-zinc-600 dark:text-zinc-400 cursor-pointer select-none">
+                Show Archived
+              </Label>
             </div>
           </CardHeader>
           <CardContent className="p-0">
             {!product.variants || product.variants.length === 0 ? (
               <div className="p-12 text-center text-muted-foreground text-xs">
                 No variants configured to assign inventory stock levels.
+              </div>
+            ) : displayedVariants.length === 0 ? (
+              <div className="p-12 text-center text-muted-foreground text-xs">
+                No active variants configured to assign inventory stock levels.
+                {(product.variants || []).some((v) => v.isDeleted) && !showArchivedVariants && (
+                  <p className="mt-1 text-[10px] text-amber-500">
+                    Note: There are archived variants. Check "Show Archived" to view them.
+                  </p>
+                )}
               </div>
             ) : (
               <div className="overflow-x-auto">
@@ -1207,16 +1503,23 @@ export function ProductDetailPage({ productId }: ProductDetailPageProps) {
                     </TableRow>
                   </TableHeader>
                   <TableBody className="font-medium">
-                    {product.variants.map((v) => {
+                    {displayedVariants.map((v) => {
                       const avStock = v.inventory?.availableStock ?? 0
                       const minStock = v.inventory?.minStock ?? 0
                       const reorder = v.inventory?.reorderLevel ?? 0
                       const isLowStock = avStock <= minStock
 
                       return (
-                        <TableRow key={v.id}>
+                        <TableRow key={v.id} className={v.isDeleted ? "opacity-60" : ""}>
                           <TableCell className="p-4">
-                            <span className="font-bold text-foreground block">{getVariantLabel(v.unit, v.unitValue)}</span>
+                            <span className="font-bold text-foreground block">
+                              {getVariantLabel(v.unit, v.unitValue)}
+                              {v.isDeleted && (
+                                <Badge variant="destructive" className="ml-2 text-[9px] uppercase font-bold py-0 h-4 leading-none select-none">
+                                  Archived
+                                </Badge>
+                              )}
+                            </span>
                             <code className="text-[10px] font-mono text-muted-foreground">{v.sku}</code>
                           </TableCell>
                           <TableCell className="p-4 text-center font-mono">{v.inventory?.appStock ?? 0}</TableCell>
@@ -1263,19 +1566,19 @@ export function ProductDetailPage({ productId }: ProductDetailPageProps) {
               <CardTitle className="text-sm font-bold uppercase tracking-wider text-zinc-500">Variant Stock Ledger logs</CardTitle>
               <p className="text-[10px] text-muted-foreground">Chronological audit ledger log history for inventory allocations.</p>
             </div>
-            {product.variants && product.variants.length > 0 && (
+            {displayedVariants && displayedVariants.length > 0 && (
               <div className="flex items-center gap-2">
                 <Label htmlFor="hist-var" className="text-xs font-bold shrink-0">Variant SKU:</Label>
                 <Select
                   value={selectedVariantIdForHistory}
                   onValueChange={(val) => setSelectedVariantIdForHistory(val ?? "")}
-                  items={product.variants.map((v) => ({ value: v.id, label: `${getVariantLabel(v.unit, v.unitValue)} (${v.sku})` }))}
+                  items={displayedVariants.map((v) => ({ value: v.id, label: `${getVariantLabel(v.unit, v.unitValue)} (${v.sku})` }))}
                 >
                   <SelectTrigger id="hist-var" className="h-9 rounded-lg bg-zinc-100 dark:bg-zinc-900 text-xs font-semibold text-zinc-700 dark:text-zinc-300">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {product.variants.map((v) => (
+                    {displayedVariants.map((v) => (
                       <SelectItem key={v.id} value={v.id}>
                         {getVariantLabel(v.unit, v.unitValue)} ({v.sku})
                       </SelectItem>
@@ -1646,14 +1949,14 @@ export function ProductDetailPage({ productId }: ProductDetailPageProps) {
 
       {/* Custom Variant Edit Modal */}
       <Dialog open={variantModalOpen} onOpenChange={setVariantModalOpen}>
-        <DialogContent className="max-w-xl">
+        <DialogContent className="max-w-xl max-h-[85vh] flex flex-col p-6">
           <DialogHeader>
             <DialogTitle className="text-base font-bold">
               {editingVariant ? "Modify SKU Sizing Variant" : "Add SKU Sizing Variant"}
             </DialogTitle>
           </DialogHeader>
 
-          <div className="space-y-4 pt-2">
+          <div className="flex-1 overflow-y-auto pr-2 space-y-4 my-2 py-1">
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-1.5">
                 <Label htmlFor="var-unit" className="text-xs font-bold">Unit Type *</Label>
@@ -1762,10 +2065,34 @@ export function ProductDetailPage({ productId }: ProductDetailPageProps) {
                 value={variantPrimaryImage}
                 onChange={(url) => setVariantPrimaryImage(url)}
                 placeholder="Drop Variant Image here or click to upload"
+                onUploadStateChange={setVariantImageUploading}
               />
             </div>
 
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-2 gap-4 border-t pt-4 dark:border-zinc-800">
+              <div className="space-y-1.5">
+                <Label htmlFor="var-minstock" className="text-xs font-bold">Minimum Stock Alert Level</Label>
+                <Input
+                  id="var-minstock"
+                  type="number"
+                  value={variantMinStock}
+                  onChange={(e) => setVariantMinStock(e.target.value)}
+                  placeholder="0"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="var-reorder" className="text-xs font-bold">Reorder Stock Level Threshold</Label>
+                <Input
+                  id="var-reorder"
+                  type="number"
+                  value={variantReorderLevel}
+                  onChange={(e) => setVariantReorderLevel(e.target.value)}
+                  placeholder="0"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-4 border-t pt-4 dark:border-zinc-800">
               <div className="space-y-1.5">
                 <Label htmlFor="var-sort" className="text-xs font-bold">Sort Order</Label>
                 <Input
@@ -1788,7 +2115,7 @@ export function ProductDetailPage({ productId }: ProductDetailPageProps) {
 
           <DialogFooter className="pt-2">
             <Button variant="outline" onClick={() => setVariantModalOpen(false)} className="cursor-pointer">Cancel</Button>
-            <Button onClick={handleSaveVariant} disabled={addVariantMutation.isPending || updateVariantMutation.isPending} className="cursor-pointer bg-amber-500 text-white font-bold">
+            <Button onClick={handleSaveVariant} disabled={addVariantMutation.isPending || updateVariantMutation.isPending || variantImageUploading} className="cursor-pointer bg-amber-500 text-white font-bold">
               {(addVariantMutation.isPending || updateVariantMutation.isPending) && (
                 <CircleNotchIcon className="size-3 animate-spin mr-1" />
               )}
