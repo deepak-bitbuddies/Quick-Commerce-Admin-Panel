@@ -11,6 +11,7 @@ interface ImageUploaderProps {
   label?: string
   placeholder?: string
   error?: string
+  onUploadStateChange?: (isUploading: boolean) => void
 }
 
 export function ImageUploader({
@@ -19,6 +20,7 @@ export function ImageUploader({
   label,
   placeholder = "Drop Files here or click to upload",
   error,
+  onUploadStateChange,
 }: ImageUploaderProps) {
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [isDragActive, setIsDragActive] = useState(false)
@@ -31,6 +33,7 @@ export function ImageUploader({
     }
 
     setIsUploading(true)
+    onUploadStateChange?.(true)
     try {
       const formData = new FormData()
       formData.append("file", file)
@@ -51,6 +54,7 @@ export function ImageUploader({
       alert("Failed to upload image to server.")
     } finally {
       setIsUploading(false)
+      onUploadStateChange?.(false)
     }
   }
 

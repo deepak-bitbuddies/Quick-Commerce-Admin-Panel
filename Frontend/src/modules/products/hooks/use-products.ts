@@ -169,6 +169,7 @@ export function useAddVariantMutation() {
     }) => addVariant(productId, input),
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: productsQueryKeys.detail(variables.productId) })
+      queryClient.invalidateQueries({ queryKey: productsQueryKeys.lists() })
     },
   })
 }
@@ -188,6 +189,7 @@ export function useUpdateVariantMutation() {
     }) => updateVariant(variantId, input),
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: productsQueryKeys.detail(variables.productId) })
+      queryClient.invalidateQueries({ queryKey: productsQueryKeys.lists() })
     },
   })
 }
@@ -196,10 +198,11 @@ export function useDeleteVariantMutation() {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: ({ variantId, productId }: { variantId: string; productId: string }) =>
-      deleteVariant(variantId),
+    mutationFn: ({ variantId, productId, permanent }: { variantId: string; productId: string; permanent?: boolean }) =>
+      deleteVariant(variantId, permanent),
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: productsQueryKeys.detail(variables.productId) })
+      queryClient.invalidateQueries({ queryKey: productsQueryKeys.lists() })
     },
   })
 }
@@ -212,6 +215,7 @@ export function useDuplicateVariantMutation() {
       duplicateVariant(variantId),
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: productsQueryKeys.detail(variables.productId) })
+      queryClient.invalidateQueries({ queryKey: productsQueryKeys.lists() })
     },
   })
 }
@@ -223,6 +227,9 @@ export function useSyncStockMutation() {
     mutationFn: (csvText: string) => syncStock(csvText),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: productsQueryKeys.lists() })
+      queryClient.invalidateQueries({ queryKey: productsQueryKeys.details() })
+      queryClient.invalidateQueries({ queryKey: [...productsQueryKeys.all, "variant-detail"] })
+      queryClient.invalidateQueries({ queryKey: [...productsQueryKeys.all, "history"] })
     },
   })
 }
@@ -249,6 +256,8 @@ export function useAdjustStockMutation() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: productsQueryKeys.lists() })
       queryClient.invalidateQueries({ queryKey: productsQueryKeys.details() })
+      queryClient.invalidateQueries({ queryKey: [...productsQueryKeys.all, "variant-detail"] })
+      queryClient.invalidateQueries({ queryKey: [...productsQueryKeys.all, "history"] })
     },
   })
 }
@@ -273,6 +282,8 @@ export function useTransferStockMutation() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: productsQueryKeys.lists() })
       queryClient.invalidateQueries({ queryKey: productsQueryKeys.details() })
+      queryClient.invalidateQueries({ queryKey: [...productsQueryKeys.all, "variant-detail"] })
+      queryClient.invalidateQueries({ queryKey: [...productsQueryKeys.all, "history"] })
     },
   })
 }

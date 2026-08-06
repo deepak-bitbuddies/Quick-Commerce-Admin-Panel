@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect } from "react"
+import { useEffect, useState } from "react"
 import { Controller, useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useTranslations } from "next-intl"
@@ -68,6 +68,7 @@ export function BrandFormDialog({
 }: BrandFormDialogProps) {
   const t = useTranslations("Brands")
   const isEditMode = Boolean(brand)
+  const [logoUploading, setLogoUploading] = useState(false)
 
   const {
     control,
@@ -203,6 +204,7 @@ export function BrandFormDialog({
                     onChange={field.onChange}
                     error={fieldState.invalid ? (fieldState.error?.message ? t(`validation.${fieldState.error.message}`) : "Invalid logo") : undefined}
                     placeholder={t("logoPlaceholder") || "Drop Logo here or click to upload"}
+                    onUploadStateChange={setLogoUploading}
                   />
                 )}
               />
@@ -244,12 +246,12 @@ export function BrandFormDialog({
           <Button
             type="button"
             variant="outline"
-            disabled={isSubmitting || isPending}
+            disabled={isSubmitting || isPending || logoUploading}
             onClick={() => onOpenChange(false)}
           >
             {t("cancel")}
           </Button>
-          <Button type="submit" form={BRAND_FORM_ID} disabled={isSubmitting || isPending}>
+          <Button type="submit" form={BRAND_FORM_ID} disabled={isSubmitting || isPending || logoUploading}>
             {isPending && <CircleNotchIcon className="size-4 animate-spin" />}
             {isPending
               ? t("saving")

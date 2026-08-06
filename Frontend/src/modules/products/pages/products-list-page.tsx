@@ -60,6 +60,8 @@ import {
   useDeleteVariantMutation,
   useBadgesQuery,
   useProductStatsQuery,
+  useRestoreProductMutation,
+  usePermanentlyDeleteProductMutation,
 } from "../hooks/use-products"
 import { useBrandsQuery } from "@/modules/brands/hooks/use-brands"
 import { useCategoriesQuery } from "@/modules/categories/hooks/use-categories"
@@ -167,6 +169,8 @@ export function ProductsListPage() {
   const duplicateProductMutation = useDuplicateProductMutation()
   const duplicateVariantMutation = useDuplicateVariantMutation()
   const deleteVariantMutation = useDeleteVariantMutation()
+  const restoreProductMutation = useRestoreProductMutation()
+  const permanentlyDeleteProductMutation = usePermanentlyDeleteProductMutation()
 
   const products = data?.products ?? []
   const { data: stats } = useProductStatsQuery()
@@ -194,6 +198,30 @@ export function ProductsListPage() {
         toast.error(error.message || "Failed to duplicate product")
       },
     })
+  }
+
+  const handleRestoreProduct = (product: Product) => {
+    restoreProductMutation.mutate(product.id, {
+      onSuccess: () => {
+        toast.success("Product restored successfully")
+      },
+      onError: (error: ApiErrorPayload) => {
+        toast.error(error.message || "Failed to restore product")
+      },
+    })
+  }
+
+  const handlePermanentlyDeleteProduct = (product: Product) => {
+    if (confirm(`CRITICAL WARNING: Are you sure you want to PERMANENTLY delete product: ${product.name}? This will also permanently delete all variants, stock ledger logs, and cannot be undone.`)) {
+      permanentlyDeleteProductMutation.mutate(product.id, {
+        onSuccess: () => {
+          toast.success("Product permanently deleted")
+        },
+        onError: (error: ApiErrorPayload) => {
+          toast.error(error.message || "Failed to permanently delete product")
+        },
+      })
+    }
   }
 
   const handleDuplicateVariant = (variant: ProductVariant) => {
@@ -238,8 +266,8 @@ export function ProductsListPage() {
 
   const hasActiveFilters = activeFilterChips.length > 0
 
-  const categoryMap = new Map(categoriesData?.nodes.map((c) => [c.id, c.name]) || [])
-  const brandMap = new Map(brandsData?.brands.map((b) => [b.id, b.name]) || [])
+  const categoryMap = new Map(categoriesData?.nodes?.map((c) => [c.id, c.name]) || [])
+  const brandMap = new Map(brandsData?.brands?.map((b) => [b.id, b.name]) || [])
 
   // DataTable Column Definitions
   const columns: ColumnDef<Product>[] = [
@@ -364,10 +392,24 @@ export function ProductsListPage() {
               Duplicate product
             </DropdownMenuItem>
             <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={() => handleDeleteTrigger(p)} className="text-rose-600 focus:text-rose-700 dark:text-rose-400 dark:focus:text-rose-300 focus:bg-rose-50 dark:focus:bg-rose-950/20 cursor-pointer">
-              <TrashIcon className="mr-2 size-4" />
-              Archive
-            </DropdownMenuItem>
+            {p.status === "archived" || p.isDeleted ? (
+              <>
+                <DropdownMenuItem onClick={() => handleRestoreProduct(p)} className="text-emerald-600 cursor-pointer">
+                  <ClockIcon className="mr-2 size-4" />
+                  Restore Product
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={() => handlePermanentlyDeleteProduct(p)} className="text-rose-600 focus:text-rose-700 dark:text-rose-400 dark:focus:text-rose-300 focus:bg-rose-50 dark:focus:bg-rose-950/20 cursor-pointer">
+                  <TrashIcon className="mr-2 size-4" />
+                  Delete Permanently
+                </DropdownMenuItem>
+              </>
+            ) : (
+              <DropdownMenuItem onClick={() => handleDeleteTrigger(p)} className="text-rose-600 focus:text-rose-700 dark:text-rose-400 dark:focus:text-rose-300 focus:bg-rose-50 dark:focus:bg-rose-950/20 cursor-pointer">
+                <TrashIcon className="mr-2 size-4" />
+                Archive
+              </DropdownMenuItem>
+            )}
           </DropdownMenuContent>
         </DropdownMenu>
       ),
@@ -384,12 +426,12 @@ export function ProductsListPage() {
 
   const categoryOptions = [
     { label: "All Categories", value: "all" },
-    ...(categoriesData?.nodes.map((c) => ({ label: c.name, value: c.id })) || []),
+    ...(categoriesData?.nodes?.map((c) => ({ label: c.name, value: c.id })) || []),
   ]
 
   const brandOptions = [
     { label: "All Brands", value: "all" },
-    ...(brandsData?.brands.map((b) => ({ label: b.name, value: b.id })) || []),
+    ...(brandsData?.brands?.map((b) => ({ label: b.name, value: b.id })) || []),
   ]
 
   const sortOptions = [

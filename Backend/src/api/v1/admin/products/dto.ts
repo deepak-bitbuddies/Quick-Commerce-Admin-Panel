@@ -104,6 +104,7 @@ export interface UpdateVariantDto {
   isDefault?: boolean
   availability?: ProductAvailability
   status?: VariantStatus
+  isDeleted?: boolean
 }
 
 export interface ProductListFilterDto {
@@ -137,6 +138,7 @@ export interface VariantResponseDto {
   isDefault: boolean
   availability: ProductAvailability
   status: VariantStatus
+  isDeleted?: boolean
   createdAt: Date
   updatedAt: Date
   createdBy: string

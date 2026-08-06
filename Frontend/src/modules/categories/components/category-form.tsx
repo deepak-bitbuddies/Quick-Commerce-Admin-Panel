@@ -145,6 +145,8 @@ export function CategoryForm({ nodeId }: CategoryFormProps) {
   const router = useRouter()
   const isEditMode = Boolean(nodeId)
   const [activeTab, setActiveTab] = useState<"basic" | "assets" | "seo">("basic")
+  const [uploadsInProgress, setUploadsInProgress] = useState<Record<string, boolean>>({})
+  const isImageUploading = Object.values(uploadsInProgress).some(Boolean)
 
   // Fetch target edit node details
   const { data: nodeData, isLoading: detailLoading } = useCategoryQuery(nodeId || "", isEditMode)
@@ -614,6 +616,7 @@ export function CategoryForm({ nodeId }: CategoryFormProps) {
                       onChange={field.onChange}
                       error={errors.thumbnail ? String(errors.thumbnail.message) : undefined}
                       placeholder="Drop Thumbnail here or click to upload"
+                      onUploadStateChange={(isUploading) => setUploadsInProgress(prev => ({ ...prev, thumbnail: isUploading }))}
                     />
                   )}
                 />
@@ -628,6 +631,7 @@ export function CategoryForm({ nodeId }: CategoryFormProps) {
                       onChange={field.onChange}
                       error={errors.icon ? String(errors.icon.message) : undefined}
                       placeholder="Drop Icon here or click to upload"
+                      onUploadStateChange={(isUploading) => setUploadsInProgress(prev => ({ ...prev, icon: isUploading }))}
                     />
                   )}
                 />
@@ -642,6 +646,7 @@ export function CategoryForm({ nodeId }: CategoryFormProps) {
                       onChange={field.onChange}
                       error={errors.banner ? String(errors.banner.message) : undefined}
                       placeholder="Drop Banner here or click to upload"
+                      onUploadStateChange={(isUploading) => setUploadsInProgress(prev => ({ ...prev, banner: isUploading }))}
                     />
                   )}
                 />
@@ -656,6 +661,7 @@ export function CategoryForm({ nodeId }: CategoryFormProps) {
                       onChange={field.onChange}
                       error={errors.coverImage ? String(errors.coverImage.message) : undefined}
                       placeholder="Drop Cover Image here or click to upload"
+                      onUploadStateChange={(isUploading) => setUploadsInProgress(prev => ({ ...prev, coverImage: isUploading }))}
                     />
                   )}
                 />
@@ -817,7 +823,7 @@ export function CategoryForm({ nodeId }: CategoryFormProps) {
                       type="button"
                       variant="outline"
                       onClick={handleBack}
-                      disabled={isPending}
+                      disabled={isPending || isImageUploading}
                       className="gap-1.5 cursor-pointer"
                     >
                       <ArrowLeftIcon className="size-4" />
@@ -828,7 +834,7 @@ export function CategoryForm({ nodeId }: CategoryFormProps) {
                       type="button"
                       variant="outline"
                       onClick={() => router.push("/categories")}
-                      disabled={isPending}
+                      disabled={isPending || isImageUploading}
                       className="cursor-pointer"
                     >
                       {t("cancel")}
@@ -838,7 +844,7 @@ export function CategoryForm({ nodeId }: CategoryFormProps) {
 
                 <div className="flex gap-3">
                   {activeTab === "seo" ? (
-                    <Button key="save-btn" type="submit" disabled={isPending} className="cursor-pointer">
+                    <Button key="save-btn" type="submit" disabled={isPending || isImageUploading} className="cursor-pointer">
                       {isPending && <CircleNotchIcon className="size-4 animate-spin mr-2" />}
                       {t("saveChanges")}
                     </Button>
@@ -847,7 +853,7 @@ export function CategoryForm({ nodeId }: CategoryFormProps) {
                       key="next-btn"
                       type="button"
                       onClick={handleNext}
-                      disabled={isPending}
+                      disabled={isPending || isImageUploading}
                       className="gap-1.5 cursor-pointer"
                     >
                       {t("next")}

@@ -148,6 +148,7 @@ export const updateVariantSchema = z.object({
   isDefault: z.boolean().optional(),
   availability: availabilitySchema.optional(),
   status: variantStatusSchema.optional(),
+  isDeleted: z.boolean().optional(),
 })
 .refine((data) => {
   if (data.mrp !== undefined && data.sellingPrice !== undefined) {
@@ -172,7 +173,8 @@ export const updateVariantSchema = z.object({
 
 export const listProductsQuerySchema = z.object({
   page: z.coerce.number().int().positive().default(1),
-  limit: z.coerce.number().int().positive().max(100).default(20),
+  limit: z.coerce.number().int().positive().max(100).optional(),
+  pageSize: z.coerce.number().int().positive().max(100).optional(),
   categoryId: z.string().uuid().optional(),
   subCategoryId: z.string().uuid().optional(),
   brandId: z.string().regex(objectIdRegex).optional(),

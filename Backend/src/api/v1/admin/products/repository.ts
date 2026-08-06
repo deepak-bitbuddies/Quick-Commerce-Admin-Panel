@@ -1,4 +1,5 @@
 import { Types } from "mongoose"
+import { env } from "../../../../core/config/env.js"
 
 import { ProductModel, VariantModel, StockTransactionModel, type ProductDocument, type VariantDocument, type StockTransactionDocument } from "./model.js"
 import { ProductStatus } from "./enums.js"
@@ -10,8 +11,9 @@ export interface ListProductsFilters {
   status?: string
   availability?: string
   search?: string
-  page: number
-  limit: number
+  page?: number
+  limit?: number
+  pageSize?: number
   sortBy?: string
   sortOrder?: "asc" | "desc"
   showArchived?: boolean | string
@@ -99,7 +101,7 @@ export async function listProducts(filters: ListProductsFilters): Promise<ListPr
   }
 
   const page = filters.page ?? 1
-  const limit = filters.limit ?? 20
+  const limit = filters.limit ?? filters.pageSize ?? env.DEFAULT_PAGE_SIZE
   const skip = (page - 1) * limit
 
   // Sorting
@@ -227,12 +229,17 @@ export async function findVariantBySku(sku: string): Promise<VariantDocument | n
  */
 export async function findVariantsByProductId(
   productId: string | Types.ObjectId,
-  includeDeleted = false,
+  includeDeleted: boolean | "all" = false,
 ): Promise<VariantDocument[]> {
-  const docs = await VariantModel.find({
+  const query: Record<string, any> = {
     productId: new Types.ObjectId(productId),
-    isDeleted: includeDeleted,
-  })
+  }
+
+  if (includeDeleted !== "all") {
+    query.isDeleted = includeDeleted
+  }
+
+  const docs = await VariantModel.find(query)
     .sort({ sortOrder: 1, mrp: 1 })
     .lean()
     .exec()
