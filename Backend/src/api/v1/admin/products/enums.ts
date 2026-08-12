@@ -64,3 +64,36 @@ export const StockTransferDirection = {
 } as const
 
 export type StockTransferDirection = (typeof StockTransferDirection)[keyof typeof StockTransferDirection]
+
+export const StockPool = {
+  APP_STOCK: "appStock",
+  LOCAL_STOCK: "localStock",
+} as const
+
+export type StockPool = (typeof StockPool)[keyof typeof StockPool]
+
+export const FoodType = {
+  VEG: "veg",
+  NON_VEG: "non_veg",
+  EGG: "egg",
+  NOT_APPLICABLE: "n_a",
+} as const
+
+export type FoodType = (typeof FoodType)[keyof typeof FoodType]
+
+// Product FAQ status — distinct from VariantStatus even though the values
+// currently coincide, since FAQ visibility is a separate business concept.
+export const ProductFaqStatus = {
+  ACTIVE: "active",
+  INACTIVE: "inactive",
+} as const
+
+export type ProductFaqStatus = (typeof ProductFaqStatus)[keyof typeof ProductFaqStatus]
+
+export const ProductReviewStatus = {
+  PENDING: "pending",
+  APPROVED: "approved",
+  REJECTED: "rejected",
+} as const
+
+export type ProductReviewStatus = (typeof ProductReviewStatus)[keyof typeof ProductReviewStatus]

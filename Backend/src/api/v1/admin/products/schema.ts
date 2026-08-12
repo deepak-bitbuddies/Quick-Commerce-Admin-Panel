@@ -1,6 +1,18 @@
 import { z } from "zod"
 
-import { ProductStatus, VariantStatus, ProductType, VariantUnit, StockTransactionType, ProductAvailability } from "./enums.js"
+import {
+  ProductStatus,
+  VariantStatus,
+  ProductType,
+  VariantUnit,
+  StockTransactionType,
+  ProductAvailability,
+  StockTransferDirection,
+  StockPool,
+  FoodType,
+  ProductFaqStatus,
+  ProductReviewStatus,
+} from "./enums.js"
 
 const productStatusSchema = z.enum([
   ProductStatus.DRAFT,
@@ -88,7 +100,7 @@ export const createProductSchema = z.object({
   status: productStatusSchema.default(ProductStatus.DRAFT),
   variants: z.array(createVariantSchema).min(1, "At least one variant must be provided").optional(),
   fssaiLicenseNo: z.string().max(100).optional(),
-  foodType: z.enum(["veg", "non_veg", "egg", "n_a"]).default("n_a"),
+  foodType: z.enum([FoodType.VEG, FoodType.NON_VEG, FoodType.EGG, FoodType.NOT_APPLICABLE]).default(FoodType.NOT_APPLICABLE),
   isReturnable: z.boolean().default(false),
   isCancelable: z.boolean().default(true),
   isCodAllowed: z.boolean().default(true),
@@ -118,7 +130,7 @@ export const updateProductSchema = z.object({
   availability: availabilitySchema.optional(),
   status: productStatusSchema.optional(),
   fssaiLicenseNo: z.string().max(100).nullable().optional(),
-  foodType: z.enum(["veg", "non_veg", "egg", "n_a"]).optional(),
+  foodType: z.enum([FoodType.VEG, FoodType.NON_VEG, FoodType.EGG, FoodType.NOT_APPLICABLE]).optional(),
   isReturnable: z.boolean().optional(),
   isCancelable: z.boolean().optional(),
   isCodAllowed: z.boolean().optional(),
@@ -216,7 +228,7 @@ export const adjustStockBodySchema = z.object({
     StockTransactionType.LOCAL_SALE,
     StockTransactionType.ORDER_CANCELLATION,
   ]),
-  poolAffected: z.enum(["appStock", "localStock"]),
+  poolAffected: z.enum([StockPool.APP_STOCK, StockPool.LOCAL_STOCK]),
   reason: z.string().max(500).optional(),
   reference: z.string().max(100).optional(),
 })
@@ -225,6 +237,10 @@ export const transferStockBodySchema = z.object({
   qty: z.number().int().positive("Transfer quantity must be positive"),
   reason: z.string().max(500).optional(),
   reference: z.string().max(100).optional(),
+})
+
+export const transferStockQuerySchema = z.object({
+  direction: z.enum([StockTransferDirection.APP_TO_LOCAL, StockTransferDirection.LOCAL_TO_APP]),
 })
 
 export const adjustStockParamsSchema = z.object({
@@ -240,14 +256,14 @@ export const createFaqSchema = z.object({
   question: z.string().min(1, "Question is required").max(1000),
   answer: z.string().min(1, "Answer is required").max(5000),
   sortOrder: z.number().int().default(0),
-  status: z.enum(["active", "inactive"]).default("active"),
+  status: z.enum([ProductFaqStatus.ACTIVE, ProductFaqStatus.INACTIVE]).default(ProductFaqStatus.ACTIVE),
 })
 
 export const updateFaqSchema = z.object({
   question: z.string().min(1).max(1000).optional(),
   answer: z.string().min(1).max(5000).optional(),
   sortOrder: z.number().int().optional(),
-  status: z.enum(["active", "inactive"]).optional(),
+  status: z.enum([ProductFaqStatus.ACTIVE, ProductFaqStatus.INACTIVE]).optional(),
 })
 
 export const faqIdParamsSchema = z.object({
@@ -262,7 +278,7 @@ export const createReviewSchema = z.object({
   reviewImages: z.array(z.string().url("Invalid image URL format")).optional(),
   adminReply: z.string().max(2000).optional(),
   isVerifiedPurchase: z.boolean().default(false),
-  status: z.enum(["pending", "approved", "rejected"]).default("approved"),
+  status: z.enum([ProductReviewStatus.PENDING, ProductReviewStatus.APPROVED, ProductReviewStatus.REJECTED]).default(ProductReviewStatus.APPROVED),
 })
 
 export const updateReviewSchema = z.object({
@@ -272,7 +288,7 @@ export const updateReviewSchema = z.object({
   reviewImages: z.array(z.string().url("Invalid image URL format")).optional(),
   adminReply: z.string().max(2000).optional(),
   isVerifiedPurchase: z.boolean().optional(),
-  status: z.enum(["pending", "approved", "rejected"]).optional(),
+  status: z.enum([ProductReviewStatus.PENDING, ProductReviewStatus.APPROVED, ProductReviewStatus.REJECTED]).optional(),
 })
 
 export const reviewIdParamsSchema = z.object({

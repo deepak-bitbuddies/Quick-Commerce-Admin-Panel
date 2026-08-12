@@ -87,6 +87,11 @@ import { useCategoriesQuery } from "@/modules/categories/hooks/use-categories"
 import { useBrandsQuery } from "@/modules/brands/hooks/use-brands"
 import { useTaxRatesQuery } from "@/modules/tax-rates/hooks/use-tax-rates"
 import type { ProductFaq, ProductReview, ProductVariant } from "@/modules/products/types/product"
+import { ProductStatus } from "@/modules/products/enums/product-status"
+import { VariantStatus } from "@/modules/products/enums/variant-status"
+import { FoodType } from "@/modules/products/enums/food-type"
+import { ProductFaqStatus } from "@/modules/products/enums/faq-status"
+import { ProductReviewStatus } from "@/modules/products/enums/review-status"
 import type { ApiErrorPayload } from "@/lib/axios"
 
 interface ProductDetailPageProps {
@@ -192,7 +197,7 @@ export function ProductDetailPage({ productId }: ProductDetailPageProps) {
   const [uploadsInProgress, setUploadsInProgress] = useState<Record<string, boolean>>({})
   const isImageUploading = Object.values(uploadsInProgress).some(Boolean)
   const [variantImageUploading, setVariantImageUploading] = useState(false)
-  const [editFoodType, setEditFoodType] = useState<"veg" | "non_veg" | "egg" | "n_a">("n_a")
+  const [editFoodType, setEditFoodType] = useState<FoodType>(FoodType.NOT_APPLICABLE)
   const [editFssaiLicenseNo, setEditFssaiLicenseNo] = useState("")
   const [editIsReturnable, setEditIsReturnable] = useState(false)
   const [editIsCancelable, setEditIsCancelable] = useState(true)
@@ -234,7 +239,7 @@ export function ProductDetailPage({ productId }: ProductDetailPageProps) {
   const [faqQuestion, setFaqQuestion] = useState("")
   const [faqAnswer, setFaqAnswer] = useState("")
   const [faqSortOrder, setFaqSortOrder] = useState("0")
-  const [faqStatus, setFaqStatus] = useState<"active" | "inactive">("active")
+  const [faqStatus, setFaqStatus] = useState<ProductFaqStatus>(ProductFaqStatus.ACTIVE)
 
   // Review Modal states
   const [reviewModalOpen, setReviewModalOpen] = useState(false)
@@ -242,7 +247,7 @@ export function ProductDetailPage({ productId }: ProductDetailPageProps) {
   const [reviewCustomerName, setReviewCustomerName] = useState("")
   const [reviewRating, setReviewRating] = useState("5")
   const [reviewText, setReviewText] = useState("")
-  const [reviewStatus, setReviewStatus] = useState<"pending" | "approved" | "rejected">("approved")
+  const [reviewStatus, setReviewStatus] = useState<ProductReviewStatus>(ProductReviewStatus.APPROVED)
   const [reviewVerified, setReviewVerified] = useState(false)
   const [reviewAdminReply, setReviewAdminReply] = useState("")
   const [reviewImagesList, setReviewImagesList] = useState<string[]>([])
@@ -263,7 +268,7 @@ export function ProductDetailPage({ productId }: ProductDetailPageProps) {
       setSeoMetaDescription(product.seo?.metaDescription || "")
       setSeoSlug(product.seo?.slug || "")
       setTagsInput(product.tags?.join(", ") || "")
-      setEditFoodType(product.foodType || "n_a")
+      setEditFoodType(product.foodType || FoodType.NOT_APPLICABLE)
       setEditFssaiLicenseNo(product.fssaiLicenseNo || "")
       setEditHasFssaiLicense(Boolean(product.fssaiLicenseNo))
       setEditIsReturnable(product.isReturnable ?? false)
@@ -315,7 +320,7 @@ export function ProductDetailPage({ productId }: ProductDetailPageProps) {
       setFaqQuestion("")
       setFaqAnswer("")
       setFaqSortOrder("0")
-      setFaqStatus("active")
+      setFaqStatus(ProductFaqStatus.ACTIVE)
     }
     setFaqModalOpen(true)
   }
@@ -394,7 +399,7 @@ export function ProductDetailPage({ productId }: ProductDetailPageProps) {
       setReviewCustomerName("")
       setReviewRating("5")
       setReviewText("")
-      setReviewStatus("approved")
+      setReviewStatus(ProductReviewStatus.APPROVED)
       setReviewVerified(false)
       setReviewAdminReply("")
       setReviewImagesList([])
@@ -638,7 +643,7 @@ export function ProductDetailPage({ productId }: ProductDetailPageProps) {
     )
   }
 
-  const handleStatusUpdate = (status: any) => {
+  const handleStatusUpdate = (status: ProductStatus) => {
     updateProductMutation.mutate(
       { productId: product.id, input: { status } },
       {
@@ -810,7 +815,7 @@ export function ProductDetailPage({ productId }: ProductDetailPageProps) {
   // Restore Variant
   const handleRestoreVariant = (v: ProductVariant) => {
     updateVariantMutation.mutate(
-      { variantId: v.id, productId: product.id, input: { isDeleted: false, status: "active" } },
+      { variantId: v.id, productId: product.id, input: { isDeleted: false, status: VariantStatus.ACTIVE } },
       {
         onSuccess: () => {
           toast.success("Variant SKU restored successfully")
@@ -845,9 +850,9 @@ export function ProductDetailPage({ productId }: ProductDetailPageProps) {
             <h1 className="text-2xl font-bold tracking-tight text-foreground">{product.name}</h1>
             <Badge
               variant={
-                product.status === "active"
+                product.status === ProductStatus.ACTIVE
                   ? "default"
-                  : product.status === "draft"
+                  : product.status === ProductStatus.DRAFT
                   ? "secondary"
                   : "destructive"
               }
@@ -1093,22 +1098,22 @@ export function ProductDetailPage({ productId }: ProductDetailPageProps) {
                         <Label htmlFor="edit-foodtype" className="text-xs font-bold">Food Classification</Label>
                         <Select
                           value={editFoodType}
-                          onValueChange={(val) => setEditFoodType(val as any)}
+                          onValueChange={(val) => setEditFoodType((val ?? editFoodType) as FoodType)}
                           items={[
-                            { value: "veg", label: "Veg" },
-                            { value: "non_veg", label: "Non-Veg" },
-                            { value: "egg", label: "Contains Egg" },
-                            { value: "n_a", label: "N/A (General)" },
+                            { value: FoodType.VEG, label: "Veg" },
+                            { value: FoodType.NON_VEG, label: "Non-Veg" },
+                            { value: FoodType.EGG, label: "Contains Egg" },
+                            { value: FoodType.NOT_APPLICABLE, label: "N/A (General)" },
                           ]}
                         >
                           <SelectTrigger id="edit-foodtype" className="w-full">
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
-                            <SelectItem value="veg">Veg</SelectItem>
-                            <SelectItem value="non_veg">Non-Veg</SelectItem>
-                            <SelectItem value="egg">Contains Egg</SelectItem>
-                            <SelectItem value="n_a">N/A (General)</SelectItem>
+                            <SelectItem value={FoodType.VEG}>Veg</SelectItem>
+                            <SelectItem value={FoodType.NON_VEG}>Non-Veg</SelectItem>
+                            <SelectItem value={FoodType.EGG}>Contains Egg</SelectItem>
+                            <SelectItem value={FoodType.NOT_APPLICABLE}>N/A (General)</SelectItem>
                           </SelectContent>
                         </Select>
                       </div>
@@ -1226,10 +1231,10 @@ export function ProductDetailPage({ productId }: ProductDetailPageProps) {
                       <div>
                         <Label className="text-xs text-muted-foreground block mb-0.5">Food Classification</Label>
                         <div className="text-sm font-semibold text-foreground">
-                          {product.foodType === "veg" && <span className="text-emerald-600 font-bold">Veg</span>}
-                          {product.foodType === "non_veg" && <span className="text-red-600 font-bold">Non-Veg</span>}
-                          {product.foodType === "egg" && <span className="text-amber-600 font-bold">Egg</span>}
-                          {(product.foodType === "n_a" || !product.foodType) && <span className="text-zinc-500">N/A</span>}
+                          {product.foodType === FoodType.VEG && <span className="text-emerald-600 font-bold">Veg</span>}
+                          {product.foodType === FoodType.NON_VEG && <span className="text-red-600 font-bold">Non-Veg</span>}
+                          {product.foodType === FoodType.EGG && <span className="text-amber-600 font-bold">Egg</span>}
+                          {(product.foodType === FoodType.NOT_APPLICABLE || !product.foodType) && <span className="text-zinc-500">N/A</span>}
                         </div>
                       </div>
                       <div>
@@ -1664,7 +1669,7 @@ export function ProductDetailPage({ productId }: ProductDetailPageProps) {
                     <div className="space-y-1">
                       <div className="flex items-center gap-2">
                         <span className="font-bold text-sm text-foreground">Q: {faq.question}</span>
-                        <Badge variant={faq.status === "active" ? "default" : "outline"} className="text-[9px] uppercase px-1.5 h-4">
+                        <Badge variant={faq.status === ProductFaqStatus.ACTIVE ? "default" : "outline"} className="text-[9px] uppercase px-1.5 h-4">
                           {faq.status}
                         </Badge>
                       </div>
@@ -1726,9 +1731,9 @@ export function ProductDetailPage({ productId }: ProductDetailPageProps) {
                           )}
                           <Badge
                             variant={
-                              rev.status === "approved"
+                              rev.status === ProductReviewStatus.APPROVED
                                 ? "default"
-                                : rev.status === "pending"
+                                : rev.status === ProductReviewStatus.PENDING
                                 ? "secondary"
                                 : "destructive"
                             }
@@ -1791,25 +1796,25 @@ export function ProductDetailPage({ productId }: ProductDetailPageProps) {
                   </div>
                   <div className="flex gap-2">
                     <Button
-                      variant={product.status === "draft" ? "default" : "outline"}
+                      variant={product.status === ProductStatus.DRAFT ? "default" : "outline"}
                       size="sm"
-                      onClick={() => handleStatusUpdate("draft")}
+                      onClick={() => handleStatusUpdate(ProductStatus.DRAFT)}
                       className="cursor-pointer"
                     >
                       Draft
                     </Button>
                     <Button
-                      variant={product.status === "active" ? "default" : "outline"}
+                      variant={product.status === ProductStatus.ACTIVE ? "default" : "outline"}
                       size="sm"
-                      onClick={() => handleStatusUpdate("active")}
+                      onClick={() => handleStatusUpdate(ProductStatus.ACTIVE)}
                       className="cursor-pointer"
                     >
                       Active
                     </Button>
                     <Button
-                      variant={product.status === "inactive" ? "default" : "outline"}
+                      variant={product.status === ProductStatus.INACTIVE ? "default" : "outline"}
                       size="sm"
-                      onClick={() => handleStatusUpdate("inactive")}
+                      onClick={() => handleStatusUpdate(ProductStatus.INACTIVE)}
                       className="cursor-pointer"
                     >
                       Inactive
@@ -1860,7 +1865,7 @@ export function ProductDetailPage({ productId }: ProductDetailPageProps) {
                 <CardTitle className="text-xs font-bold uppercase tracking-wider text-rose-500">Danger Zone</CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
-                {product.status === "archived" ? (
+                {product.status === ProductStatus.ARCHIVED ? (
                   <>
                     <div className="space-y-3">
                       <div className="space-y-1">
@@ -2167,18 +2172,18 @@ export function ProductDetailPage({ productId }: ProductDetailPageProps) {
                 <Label htmlFor="faqStatus" className="text-xs font-bold">Status</Label>
                 <Select
                   value={faqStatus}
-                  onValueChange={(val) => setFaqStatus(val as any)}
+                  onValueChange={(val) => setFaqStatus((val ?? faqStatus) as ProductFaqStatus)}
                   items={[
-                    { value: "active", label: "Active" },
-                    { value: "inactive", label: "Inactive" },
+                    { value: ProductFaqStatus.ACTIVE, label: "Active" },
+                    { value: ProductFaqStatus.INACTIVE, label: "Inactive" },
                   ]}
                 >
                   <SelectTrigger id="faqStatus" className="w-full">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="active">Active</SelectItem>
-                    <SelectItem value="inactive">Inactive</SelectItem>
+                    <SelectItem value={ProductFaqStatus.ACTIVE}>Active</SelectItem>
+                    <SelectItem value={ProductFaqStatus.INACTIVE}>Inactive</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
@@ -2241,20 +2246,20 @@ export function ProductDetailPage({ productId }: ProductDetailPageProps) {
                 <Label htmlFor="revStatus" className="text-xs font-bold">Approval Status</Label>
                 <Select
                   value={reviewStatus}
-                  onValueChange={(val) => setReviewStatus(val as any)}
+                  onValueChange={(val) => setReviewStatus((val ?? reviewStatus) as ProductReviewStatus)}
                   items={[
-                    { value: "approved", label: "Approved" },
-                    { value: "pending", label: "Pending" },
-                    { value: "rejected", label: "Rejected" },
+                    { value: ProductReviewStatus.APPROVED, label: "Approved" },
+                    { value: ProductReviewStatus.PENDING, label: "Pending" },
+                    { value: ProductReviewStatus.REJECTED, label: "Rejected" },
                   ]}
                 >
                   <SelectTrigger id="revStatus" className="w-full">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="approved">Approved</SelectItem>
-                    <SelectItem value="pending">Pending</SelectItem>
-                    <SelectItem value="rejected">Rejected</SelectItem>
+                    <SelectItem value={ProductReviewStatus.APPROVED}>Approved</SelectItem>
+                    <SelectItem value={ProductReviewStatus.PENDING}>Pending</SelectItem>
+                    <SelectItem value={ProductReviewStatus.REJECTED}>Rejected</SelectItem>
                   </SelectContent>
                 </Select>
               </div>

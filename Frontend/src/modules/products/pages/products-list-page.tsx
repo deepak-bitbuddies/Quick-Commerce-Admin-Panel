@@ -65,7 +65,8 @@ import {
 } from "../hooks/use-products"
 import { useBrandsQuery } from "@/modules/brands/hooks/use-brands"
 import { useCategoriesQuery } from "@/modules/categories/hooks/use-categories"
-import type { Product, ProductVariant, ProductStatus } from "../types/product"
+import type { Product, ProductVariant } from "../types/product"
+import { ProductStatus } from "../enums/product-status"
 import type { ApiErrorPayload } from "@/lib/axios"
 
 function buildHref(
@@ -154,7 +155,7 @@ export function ProductsListPage() {
     status: statusParam === "all" ? undefined : statusParam,
     categoryId: categoryParam === "all" ? undefined : categoryParam,
     brandId: brandParam === "all" ? undefined : brandParam,
-    showArchived: statusParam === "archived" ? true : undefined,
+    showArchived: statusParam === ProductStatus.ARCHIVED ? true : undefined,
     sortBy: sortByParam || undefined,
     sortOrder: sortOrderParam || undefined,
   }
@@ -361,8 +362,8 @@ export function ProductsListPage() {
       header: "Status",
       accessor: (p) => {
         let variant: "default" | "secondary" | "destructive" = "secondary"
-        if (p.status === "active") variant = "default"
-        if (p.status === "inactive" || p.status === "archived") variant = "destructive"
+        if (p.status === ProductStatus.ACTIVE) variant = "default"
+        if (p.status === ProductStatus.INACTIVE || p.status === ProductStatus.ARCHIVED) variant = "destructive"
         return (
           <Badge variant={variant} className="capitalize">
             {p.status}
@@ -392,7 +393,7 @@ export function ProductsListPage() {
               Duplicate product
             </DropdownMenuItem>
             <DropdownMenuSeparator />
-            {p.status === "archived" || p.isDeleted ? (
+            {p.status === ProductStatus.ARCHIVED || p.isDeleted ? (
               <>
                 <DropdownMenuItem onClick={() => handleRestoreProduct(p)} className="text-emerald-600 cursor-pointer">
                   <ClockIcon className="mr-2 size-4" />
@@ -418,10 +419,10 @@ export function ProductsListPage() {
 
   const statusOptions = [
     { label: "All Statuses", value: "all" },
-    { label: "Active", value: "active" },
-    { label: "Inactive", value: "inactive" },
-    { label: "Draft", value: "draft" },
-    { label: "Archived", value: "archived" },
+    { label: "Active", value: ProductStatus.ACTIVE },
+    { label: "Inactive", value: ProductStatus.INACTIVE },
+    { label: "Draft", value: ProductStatus.DRAFT },
+    { label: "Archived", value: ProductStatus.ARCHIVED },
   ]
 
   const categoryOptions = [

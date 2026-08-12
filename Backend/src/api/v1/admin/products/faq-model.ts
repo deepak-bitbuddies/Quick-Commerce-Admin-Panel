@@ -1,6 +1,21 @@
-import { Schema, model, type InferSchemaType, type Types } from "mongoose"
+import { Schema, model, type Types } from "mongoose"
 
-const productFaqSchema = new Schema(
+import { ProductFaqStatus } from "./enums.js"
+
+export interface ProductFaqDocument {
+  _id: Types.ObjectId
+  productId: Types.ObjectId
+  question: string
+  answer: string
+  sortOrder: number
+  status: ProductFaqStatus
+  createdBy: string
+  updatedBy: string
+  createdAt: Date
+  updatedAt: Date
+}
+
+const productFaqSchema = new Schema<ProductFaqDocument>(
   {
     productId: {
       type: Schema.Types.ObjectId,
@@ -25,8 +40,8 @@ const productFaqSchema = new Schema(
     },
     status: {
       type: String,
-      enum: ["active", "inactive"],
-      default: "active",
+      enum: Object.values(ProductFaqStatus),
+      default: ProductFaqStatus.ACTIVE,
       index: true,
     },
     createdBy: {
@@ -44,5 +59,4 @@ const productFaqSchema = new Schema(
   },
 )
 
-export type ProductFaqDocument = InferSchemaType<typeof productFaqSchema> & { _id: Types.ObjectId }
-export const ProductFaqModel = model("ProductFaq", productFaqSchema)
+export const ProductFaqModel = model<ProductFaqDocument>("ProductFaq", productFaqSchema)

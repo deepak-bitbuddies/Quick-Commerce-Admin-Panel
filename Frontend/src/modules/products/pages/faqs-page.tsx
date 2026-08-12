@@ -43,6 +43,7 @@ import {
   useProductsQuery,
 } from "@/modules/products/hooks/use-products"
 import type { ProductFaq } from "@/modules/products/types/product"
+import { ProductFaqStatus } from "@/modules/products/enums/faq-status"
 
 export function FaqsPage() {
   const router = useRouter()
@@ -64,7 +65,7 @@ export function FaqsPage() {
   const [faqQuestion, setFaqQuestion] = useState("")
   const [faqAnswer, setFaqAnswer] = useState("")
   const [faqSortOrder, setFaqSortOrder] = useState("0")
-  const [faqStatus, setFaqStatus] = useState<"active" | "inactive">("active")
+  const [faqStatus, setFaqStatus] = useState<ProductFaqStatus>(ProductFaqStatus.ACTIVE)
 
   // Filter state
   const [searchFilter, setSearchFilter] = useState("")
@@ -83,7 +84,7 @@ export function FaqsPage() {
       setFaqQuestion("")
       setFaqAnswer("")
       setFaqSortOrder("0")
-      setFaqStatus("active")
+      setFaqStatus(ProductFaqStatus.ACTIVE)
     }
     setFaqModalOpen(true)
   }
@@ -225,7 +226,7 @@ export function FaqsPage() {
                           </div>
                         </TableCell>
                         <TableCell className="p-4 text-center align-top">
-                          <Badge variant={faq.status === "active" ? "default" : "secondary"} className="capitalize">
+                          <Badge variant={faq.status === ProductFaqStatus.ACTIVE ? "default" : "secondary"} className="capitalize">
                             {faq.status}
                           </Badge>
                         </TableCell>
@@ -313,16 +314,16 @@ export function FaqsPage() {
                   value={faqStatus}
                   onValueChange={(val) => setFaqStatus((val ?? faqStatus) as typeof faqStatus)}
                   items={[
-                    { value: "active", label: "Active" },
-                    { value: "inactive", label: "Inactive" },
+                    { value: ProductFaqStatus.ACTIVE, label: "Active" },
+                    { value: ProductFaqStatus.INACTIVE, label: "Inactive" },
                   ]}
                 >
                   <SelectTrigger id="global-faq-status" className="w-full">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="active">Active</SelectItem>
-                    <SelectItem value="inactive">Inactive</SelectItem>
+                    <SelectItem value={ProductFaqStatus.ACTIVE}>Active</SelectItem>
+                    <SelectItem value={ProductFaqStatus.INACTIVE}>Inactive</SelectItem>
                   </SelectContent>
                 </Select>
               </div>

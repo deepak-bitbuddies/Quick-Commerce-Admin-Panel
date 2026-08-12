@@ -1,5 +1,5 @@
 import type { FastifyReply, FastifyRequest } from "fastify"
-import { ProductStatus, StockTransferDirection } from "./enums.js"
+import { ProductStatus } from "./enums.js"
 
 import {
   createProduct,
@@ -20,8 +20,24 @@ import {
   getVariantById,
   restoreProduct,
   permanentlyDeleteProduct,
+  getProductsStats,
+  getPublicProductById,
 } from "./service.js"
-import { toProductResponseDto, toVariantResponseDto, toStockTransactionResponseDto } from "./mapper.js"
+import {
+  getAllFaqs,
+  getProductFaqs,
+  createProductFaq,
+  updateProductFaq,
+  deleteProductFaq,
+} from "./faq-service.js"
+import {
+  getAllReviews,
+  getProductReviews,
+  createProductReview,
+  updateProductReview,
+  deleteProductReview,
+} from "./review-service.js"
+import { toProductResponseDto, toVariantResponseDto, toStockTransactionResponseDto, toFaqResponseDto, toReviewResponseDto } from "./mapper.js"
 import {
   createProductSchema,
   updateProductSchema,
@@ -34,6 +50,7 @@ import {
   syncStockSchema,
   adjustStockBodySchema,
   transferStockBodySchema,
+  transferStockQuerySchema,
   adjustStockParamsSchema,
   stockHistoryParamsSchema,
   createFaqSchema,
@@ -45,20 +62,15 @@ import {
 } from "./schema.js"
 import { validateSchema } from "../../../../shared/validators/validate-schema.js"
 import { sendSuccess } from "../../../../shared/helpers/http-response.js"
-import { ValidationError } from "../../../../shared/errors/index.js"
-import { Types } from "mongoose"
-import { ProductFaqModel } from "./faq-model.js"
-import { ProductReviewModel } from "./review-model.js"
-import { ProductModel, VariantModel } from "./model.js"
 
 export async function createProductHandler(
   request: FastifyRequest,
   reply: FastifyReply,
 ): Promise<void> {
-  const body = validateSchema(createProductSchema, request.body) as any
+  const body = validateSchema(createProductSchema, request.body)
   const creator = request.user?.id || "system"
   const result = await createProduct(body, creator)
-  
+
   sendSuccess(
     reply,
     toProductResponseDto(result.product, result.variants),
@@ -71,11 +83,11 @@ export async function listProductsHandler(
   request: FastifyRequest,
   reply: FastifyReply,
 ): Promise<void> {
-  const query = validateSchema(listProductsQuerySchema, request.query) as any
+  const query = validateSchema(listProductsQuerySchema, request.query)
   const result = await listProducts(query)
-  
+
   const mappedProducts = result.products.map((p) => toProductResponseDto(p, p.variants))
-  
+
   sendSuccess(
     reply,
     mappedProducts,
@@ -94,9 +106,9 @@ export async function getProductHandler(
   request: FastifyRequest,
   reply: FastifyReply,
 ): Promise<void> {
-  const { productId } = validateSchema(productIdParamsSchema, request.params) as { productId: string }
+  const { productId } = validateSchema(productIdParamsSchema, request.params)
   const result = await getProductById(productId)
-  
+
   sendSuccess(
     reply,
     toProductResponseDto(result.product, result.variants),
@@ -108,11 +120,11 @@ export async function updateProductHandler(
   request: FastifyRequest,
   reply: FastifyReply,
 ): Promise<void> {
-  const { productId } = validateSchema(productIdParamsSchema, request.params) as { productId: string }
-  const body = validateSchema(updateProductSchema, request.body) as any
+  const { productId } = validateSchema(productIdParamsSchema, request.params)
+  const body = validateSchema(updateProductSchema, request.body)
   const updater = request.user?.id || "system"
   const updatedProduct = await updateProduct(productId, body, updater)
-  
+
   sendSuccess(reply, toProductResponseDto(updatedProduct), "Product updated successfully")
 }
 
@@ -120,12 +132,12 @@ export async function deleteProductHandler(
   request: FastifyRequest,
   reply: FastifyReply,
 ): Promise<void> {
-  const { productId } = validateSchema(productIdParamsSchema, request.params) as { productId: string }
+  const { productId } = validateSchema(productIdParamsSchema, request.params)
   const { reason } = (request.query as { reason?: string }) || {}
   const deleter = request.user?.id || "system"
-  
+
   await deleteProduct(productId, deleter, reason)
-  
+
   sendSuccess(reply, null, "Product and variants soft-deleted successfully")
 }
 
@@ -133,7 +145,7 @@ export async function duplicateProductHandler(
   request: FastifyRequest,
   reply: FastifyReply,
 ): Promise<void> {
-  const { productId } = validateSchema(productIdParamsSchema, request.params) as { productId: string }
+  const { productId } = validateSchema(productIdParamsSchema, request.params)
   const creator = request.user?.id || "system"
   const result = await duplicateProduct(productId, creator)
 
@@ -149,12 +161,12 @@ export async function addVariantHandler(
   request: FastifyRequest,
   reply: FastifyReply,
 ): Promise<void> {
-  const { id: productId } = validateSchema(addVariantParamsSchema, request.params) as { id: string }
-  const body = validateSchema(createVariantSchema, request.body) as any
+  const { id: productId } = validateSchema(addVariantParamsSchema, request.params)
+  const body = validateSchema(createVariantSchema, request.body)
   const creator = request.user?.id || "system"
-  
+
   const variant = await addVariant(productId, body, creator)
-  
+
   sendSuccess(reply, toVariantResponseDto(variant), "Variant added successfully", 201)
 }
 
@@ -162,12 +174,12 @@ export async function updateVariantHandler(
   request: FastifyRequest,
   reply: FastifyReply,
 ): Promise<void> {
-  const { variantId } = validateSchema(variantIdParamsSchema, request.params) as { variantId: string }
-  const body = validateSchema(updateVariantSchema, request.body) as any
+  const { variantId } = validateSchema(variantIdParamsSchema, request.params)
+  const body = validateSchema(updateVariantSchema, request.body)
   const updater = request.user?.id || "system"
-  
+
   const variant = await updateVariant(variantId, body, updater)
-  
+
   sendSuccess(reply, toVariantResponseDto(variant), "Variant updated successfully")
 }
 
@@ -175,10 +187,8 @@ export async function deleteVariantHandler(
   request: FastifyRequest,
   reply: FastifyReply,
 ): Promise<void> {
-  const { variantId } = validateSchema(variantIdParamsSchema, request.params) as { variantId: string }
+  const { variantId } = validateSchema(variantIdParamsSchema, request.params)
   const { permanent } = request.query as { permanent?: string | boolean }
-
-  console.log(`[DELETE_VARIANT] ID: ${variantId}, Query permanent: ${permanent}, isPermanent: ${permanent === "true" || permanent === true}`)
 
   const isPermanent = permanent === "true" || permanent === true
 
@@ -195,7 +205,7 @@ export async function duplicateVariantHandler(
   request: FastifyRequest,
   reply: FastifyReply,
 ): Promise<void> {
-  const { variantId } = validateSchema(variantIdParamsSchema, request.params) as { variantId: string }
+  const { variantId } = validateSchema(variantIdParamsSchema, request.params)
   const creator = request.user?.id || "system"
   const variant = await duplicateVariant(variantId, creator)
 
@@ -206,10 +216,10 @@ export async function syncStockHandler(
   request: FastifyRequest,
   reply: FastifyReply,
 ): Promise<void> {
-  const { csvText } = validateSchema(syncStockSchema, request.body) as { csvText: string }
+  const { csvText } = validateSchema(syncStockSchema, request.body)
   const updater = request.user?.id || "system"
   const result = await syncStockFromCsv(csvText, updater)
-  
+
   sendSuccess(reply, result, "Stock synchronized successfully")
 }
 
@@ -217,12 +227,12 @@ export async function adjustStockHandler(
   request: FastifyRequest,
   reply: FastifyReply,
 ): Promise<void> {
-  const { variantId } = validateSchema(adjustStockParamsSchema, request.params) as { variantId: string }
-  const body = validateSchema(adjustStockBodySchema, request.body) as any
+  const { variantId } = validateSchema(adjustStockParamsSchema, request.params)
+  const body = validateSchema(adjustStockBodySchema, request.body)
   const creator = request.user?.id || "system"
-  
+
   const updatedVariant = await adjustVariantStock(variantId, body, creator)
-  
+
   sendSuccess(reply, toVariantResponseDto(updatedVariant), "Stock adjusted successfully")
 }
 
@@ -230,16 +240,10 @@ export async function transferStockHandler(
   request: FastifyRequest,
   reply: FastifyReply,
 ): Promise<void> {
-  const { variantId } = validateSchema(adjustStockParamsSchema, request.params) as { variantId: string }
-  const body = validateSchema(transferStockBodySchema, request.body) as any
-  const { direction } = (request.query as { direction: StockTransferDirection })
+  const { variantId } = validateSchema(adjustStockParamsSchema, request.params)
+  const body = validateSchema(transferStockBodySchema, request.body)
+  const { direction } = validateSchema(transferStockQuerySchema, request.query)
   const creator = request.user?.id || "system"
-
-  if (direction !== StockTransferDirection.APP_TO_LOCAL && direction !== StockTransferDirection.LOCAL_TO_APP) {
-    throw new ValidationError(
-      `Direction query parameter must be '${StockTransferDirection.APP_TO_LOCAL}' or '${StockTransferDirection.LOCAL_TO_APP}'`
-    )
-  }
 
   const updatedVariant = await transferVariantStock(
     variantId,
@@ -257,9 +261,9 @@ export async function getStockHistoryHandler(
   request: FastifyRequest,
   reply: FastifyReply,
 ): Promise<void> {
-  const { variantId } = validateSchema(stockHistoryParamsSchema, request.params) as { variantId: string }
+  const { variantId } = validateSchema(stockHistoryParamsSchema, request.params)
   const history = await getStockHistory(variantId)
-  
+
   sendSuccess(reply, history.map(toStockTransactionResponseDto), "Stock history fetched successfully")
 }
 
@@ -267,7 +271,7 @@ export async function exportStockHistoryHandler(
   request: FastifyRequest,
   reply: FastifyReply,
 ): Promise<void> {
-  const { variantId } = validateSchema(stockHistoryParamsSchema, request.params) as { variantId: string }
+  const { variantId } = validateSchema(stockHistoryParamsSchema, request.params)
   const history = await getStockHistory(variantId)
 
   // Build CSV Content
@@ -298,10 +302,10 @@ export async function getVariantHandler(
   request: FastifyRequest,
   reply: FastifyReply,
 ): Promise<void> {
-  const { variantId } = validateSchema(adjustStockParamsSchema, request.params) as { variantId: string }
+  const { variantId } = validateSchema(adjustStockParamsSchema, request.params)
   const variant = await getVariantById(variantId)
   const product = await getProductById(String(variant.productId))
-  
+
   sendSuccess(reply, {
     variant: toVariantResponseDto(variant, product.product),
     product: product ? toProductResponseDto(product.product, product.variants) : null,
@@ -314,72 +318,54 @@ export async function listAllFaqsHandler(
   _request: FastifyRequest,
   reply: FastifyReply,
 ): Promise<void> {
-  const faqs = await ProductFaqModel.find({}).populate("productId", "name").sort({ sortOrder: 1, createdAt: -1 })
-  sendSuccess(reply, faqs, "All product FAQs retrieved successfully")
+  const faqs = await getAllFaqs()
+  sendSuccess(reply, faqs.map((faq) => toFaqResponseDto(faq, faq.productName)), "All product FAQs retrieved successfully")
 }
 
 export async function listProductFaqsHandler(
   request: FastifyRequest,
   reply: FastifyReply,
 ): Promise<void> {
-  const { productId } = validateSchema(productIdParamsSchema, request.params) as { productId: string }
-  const faqs = await ProductFaqModel.find({ productId: new Types.ObjectId(productId) }).sort({ sortOrder: 1, createdAt: -1 })
-  sendSuccess(reply, faqs, "Product FAQs retrieved successfully")
+  const { productId } = validateSchema(productIdParamsSchema, request.params)
+  const faqs = await getProductFaqs(productId)
+  sendSuccess(reply, faqs.map((faq) => toFaqResponseDto(faq)), "Product FAQs retrieved successfully")
 }
 
 export async function createProductFaqHandler(
   request: FastifyRequest,
   reply: FastifyReply,
 ): Promise<void> {
-  const { productId } = validateSchema(productIdParamsSchema, request.params) as { productId: string }
-  const body = validateSchema(createFaqSchema, request.body) as any
+  const { productId } = validateSchema(productIdParamsSchema, request.params)
+  const body = validateSchema(createFaqSchema, request.body)
   const creator = request.user?.id || "system"
 
-  const faq = await ProductFaqModel.create({
-    productId: new Types.ObjectId(productId),
-    ...body,
-    createdBy: creator,
-    updatedBy: creator,
-  })
+  const faq = await createProductFaq(productId, body, creator)
 
-  sendSuccess(reply, faq, "Product FAQ created successfully")
+  sendSuccess(reply, toFaqResponseDto(faq), "Product FAQ created successfully")
 }
 
 export async function updateProductFaqHandler(
   request: FastifyRequest,
   reply: FastifyReply,
 ): Promise<void> {
-  const { faqId } = validateSchema(faqIdParamsSchema, request.params) as { faqId: string }
-  const body = validateSchema(updateFaqSchema, request.body) as any
-  const creator = request.user?.id || "system"
+  const { faqId } = validateSchema(faqIdParamsSchema, request.params)
+  const body = validateSchema(updateFaqSchema, request.body)
+  const updater = request.user?.id || "system"
 
-  const faq = await ProductFaqModel.findByIdAndUpdate(
-    new Types.ObjectId(faqId),
-    { $set: { ...body, updatedBy: creator } },
-    { new: true }
-  )
+  const faq = await updateProductFaq(faqId, body, updater)
 
-  if (!faq) {
-    reply.status(404).send({ success: false, message: "FAQ not found" })
-    return
-  }
-
-  sendSuccess(reply, faq, "Product FAQ updated successfully")
+  sendSuccess(reply, toFaqResponseDto(faq), "Product FAQ updated successfully")
 }
 
 export async function deleteProductFaqHandler(
   request: FastifyRequest,
   reply: FastifyReply,
 ): Promise<void> {
-  const { faqId } = validateSchema(faqIdParamsSchema, request.params) as { faqId: string }
+  const { faqId } = validateSchema(faqIdParamsSchema, request.params)
 
-  const faq = await ProductFaqModel.findByIdAndDelete(new Types.ObjectId(faqId))
-  if (!faq) {
-    reply.status(404).send({ success: false, message: "FAQ not found" })
-    return
-  }
+  const faq = await deleteProductFaq(faqId)
 
-  sendSuccess(reply, faq, "Product FAQ deleted successfully")
+  sendSuccess(reply, toFaqResponseDto(faq), "Product FAQ deleted successfully")
 }
 
 // --- Product Reviews Handlers ---
@@ -388,112 +374,69 @@ export async function listAllReviewsHandler(
   _request: FastifyRequest,
   reply: FastifyReply,
 ): Promise<void> {
-  const reviews = await ProductReviewModel.find({}).populate("productId", "name").sort({ createdAt: -1 })
-  sendSuccess(reply, reviews, "All product reviews retrieved successfully")
+  const reviews = await getAllReviews()
+  sendSuccess(reply, reviews.map((review) => toReviewResponseDto(review, review.productName)), "All product reviews retrieved successfully")
 }
 
 export async function listProductReviewsHandler(
   request: FastifyRequest,
   reply: FastifyReply,
 ): Promise<void> {
-  const { productId } = validateSchema(productIdParamsSchema, request.params) as { productId: string }
-  const reviews = await ProductReviewModel.find({ productId: new Types.ObjectId(productId) }).sort({ createdAt: -1 })
-  sendSuccess(reply, reviews, "Product reviews retrieved successfully")
+  const { productId } = validateSchema(productIdParamsSchema, request.params)
+  const reviews = await getProductReviews(productId)
+  sendSuccess(reply, reviews.map((review) => toReviewResponseDto(review)), "Product reviews retrieved successfully")
 }
 
 export async function createProductReviewHandler(
   request: FastifyRequest,
   reply: FastifyReply,
 ): Promise<void> {
-  const { productId } = validateSchema(productIdParamsSchema, request.params) as { productId: string }
-  const body = validateSchema(createReviewSchema, request.body) as any
+  const { productId } = validateSchema(productIdParamsSchema, request.params)
+  const body = validateSchema(createReviewSchema, request.body)
   const creator = request.user?.id || "system"
 
-  const review = await ProductReviewModel.create({
-    productId: new Types.ObjectId(productId),
-    ...body,
-    createdBy: creator,
-    updatedBy: creator,
-  })
+  const review = await createProductReview(productId, body, creator)
 
-  sendSuccess(reply, review, "Product review created successfully")
+  sendSuccess(reply, toReviewResponseDto(review), "Product review created successfully")
 }
 
 export async function updateProductReviewHandler(
   request: FastifyRequest,
   reply: FastifyReply,
 ): Promise<void> {
-  const { reviewId } = validateSchema(reviewIdParamsSchema, request.params) as { reviewId: string }
-  const body = validateSchema(updateReviewSchema, request.body) as any
-  const creator = request.user?.id || "system"
+  const { reviewId } = validateSchema(reviewIdParamsSchema, request.params)
+  const body = validateSchema(updateReviewSchema, request.body)
+  const updater = request.user?.id || "system"
 
-  const review = await ProductReviewModel.findByIdAndUpdate(
-    new Types.ObjectId(reviewId),
-    { $set: { ...body, updatedBy: creator } },
-    { new: true }
-  )
+  const review = await updateProductReview(reviewId, body, updater)
 
-  if (!review) {
-    reply.status(404).send({ success: false, message: "Review not found" })
-    return
-  }
-
-  sendSuccess(reply, review, "Product review updated successfully")
+  sendSuccess(reply, toReviewResponseDto(review), "Product review updated successfully")
 }
 
 export async function deleteProductReviewHandler(
   request: FastifyRequest,
   reply: FastifyReply,
 ): Promise<void> {
-  const { reviewId } = validateSchema(reviewIdParamsSchema, request.params) as { reviewId: string }
+  const { reviewId } = validateSchema(reviewIdParamsSchema, request.params)
 
-  const review = await ProductReviewModel.findByIdAndDelete(new Types.ObjectId(reviewId))
-  if (!review) {
-    reply.status(404).send({ success: false, message: "Review not found" })
-    return
-  }
+  const review = await deleteProductReview(reviewId)
 
-  sendSuccess(reply, review, "Product review deleted successfully")
+  sendSuccess(reply, toReviewResponseDto(review), "Product review deleted successfully")
 }
 
 export async function getProductsStatsHandler(
   _request: FastifyRequest,
   reply: FastifyReply,
 ): Promise<void> {
-  const totalProducts = await ProductModel.countDocuments({ isDeleted: false })
-  const activeProducts = await ProductModel.countDocuments({ status: ProductStatus.ACTIVE, isDeleted: false })
-  const inactiveProducts = await ProductModel.countDocuments({ status: ProductStatus.INACTIVE, isDeleted: false })
-  const draftProducts = await ProductModel.countDocuments({ status: ProductStatus.DRAFT, isDeleted: false })
-  const archivedProducts = await ProductModel.countDocuments({ isDeleted: true })
-
-  // Count of variants out of stock (available stock = 0)
-  const outOfStock = await VariantModel.countDocuments({
-    "inventory.availableStock": 0,
-    isDeleted: false,
-  })
-
-  // Count of variants below or equal to min stock (low stock)
-  const lowStock = await VariantModel.countDocuments({
-    $expr: { $lte: ["$inventory.availableStock", "$inventory.minStock"] },
-    isDeleted: false,
-  })
-
-  sendSuccess(reply, {
-    totalProducts,
-    activeProducts,
-    inactiveProducts,
-    draftProducts,
-    outOfStock,
-    lowStock,
-    archivedProducts,
-  }, "Products statistics fetched successfully")
+  const stats = await getProductsStats()
+  sendSuccess(reply, stats, "Products statistics fetched successfully")
 }
 
 export async function listPublicProductsHandler(
   request: FastifyRequest,
   reply: FastifyReply,
 ): Promise<void> {
-  const query = validateSchema(listProductsQuerySchema, request.query) as any
+  const query = validateSchema(listProductsQuerySchema, request.query)
   // Force customer visibility: only active & not deleted
   query.status = ProductStatus.ACTIVE
   const result = await listProducts(query)
@@ -518,19 +461,12 @@ export async function getPublicProductHandler(
   request: FastifyRequest,
   reply: FastifyReply,
 ): Promise<void> {
-  const { productId } = validateSchema(productIdParamsSchema, request.params) as { productId: string }
-  const result = await getProductById(productId)
-
-  if (result.product.status !== ProductStatus.ACTIVE || result.product.isDeleted) {
-    reply.status(404).send({ success: false, message: "Product not found or not visible" })
-    return
-  }
-
-  const visibleVariants = result.variants.filter((v: any) => !v.isDeleted)
+  const { productId } = validateSchema(productIdParamsSchema, request.params)
+  const result = await getPublicProductById(productId)
 
   sendSuccess(
     reply,
-    toProductResponseDto(result.product, visibleVariants),
+    toProductResponseDto(result.product, result.variants),
     "Public product details fetched successfully",
   )
 }
@@ -539,7 +475,7 @@ export async function restoreProductHandler(
   request: FastifyRequest,
   reply: FastifyReply,
 ): Promise<void> {
-  const { productId } = validateSchema(productIdParamsSchema, request.params) as { productId: string }
+  const { productId } = validateSchema(productIdParamsSchema, request.params)
   await restoreProduct(productId)
   sendSuccess(reply, null, "Product restored successfully", 200)
 }
@@ -548,7 +484,7 @@ export async function permanentlyDeleteProductHandler(
   request: FastifyRequest,
   reply: FastifyReply,
 ): Promise<void> {
-  const { productId } = validateSchema(productIdParamsSchema, request.params) as { productId: string }
+  const { productId } = validateSchema(productIdParamsSchema, request.params)
   await permanentlyDeleteProduct(productId)
   sendSuccess(reply, null, "Product permanently deleted successfully", 200)
 }

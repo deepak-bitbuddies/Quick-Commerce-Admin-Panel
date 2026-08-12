@@ -1,5 +1,8 @@
 import type { ProductDocument, VariantDocument, StockTransactionDocument } from "./model.js"
-import type { ProductResponseDto, VariantResponseDto, StockTransactionResponseDto } from "./dto.js"
+import type { ProductResponseDto, VariantResponseDto, StockTransactionResponseDto, FaqResponseDto, ReviewResponseDto } from "./dto.js"
+import type { ProductFaqDocument } from "./faq-model.js"
+import type { ProductReviewDocument } from "./review-model.js"
+import { FoodType, ProductFaqStatus, ProductReviewStatus } from "./enums.js"
 
 /**
  * Maps a Mongoose Variant document to the public response shape.
@@ -13,20 +16,20 @@ export function toVariantResponseDto(
     id: String(variant._id),
     productId: String(variant.productId),
     name: variant.name,
-    unit: variant.unit as any,
+    unit: variant.unit,
     unitValue: variant.unitValue,
     sku: variant.sku,
     mrp: variant.mrp,
     sellingPrice: variant.sellingPrice,
     offerPrice: variant.offerPrice ?? undefined,
     costPrice: variant.costPrice,
-    
+
     // Primary & Gallery Fallback
     primaryImage: variant.primaryImage || parentProduct?.primaryImage || undefined,
     galleryImages: (variant.galleryImages && variant.galleryImages.length > 0)
       ? variant.galleryImages
       : (parentProduct?.galleryImages || []),
-      
+
     inventory: {
       availableStock: variant.inventory?.availableStock ?? 0,
       appStock: variant.inventory?.appStock ?? 0,
@@ -37,8 +40,8 @@ export function toVariantResponseDto(
     },
     sortOrder: variant.sortOrder ?? 0,
     isDefault: variant.isDefault ?? false,
-    availability: variant.availability as any,
-    status: variant.status as any,
+    availability: variant.availability,
+    status: variant.status,
     isDeleted: variant.isDeleted ?? false,
     createdAt: variant.createdAt,
     updatedAt: variant.updatedAt,
@@ -57,7 +60,7 @@ export function toProductResponseDto(
 ): ProductResponseDto {
   return {
     id: String(product._id),
-    productType: product.productType as any,
+    productType: product.productType,
     name: product.name,
     description: product.description ?? undefined,
     categoryId: product.categoryId,
@@ -75,8 +78,8 @@ export function toProductResponseDto(
       keywords: product.seo?.keywords || [],
     },
     sortOrder: product.sortOrder ?? 0,
-    availability: product.availability as any,
-    status: product.status as any,
+    availability: product.availability,
+    status: product.status,
     variants: variants
       ? variants.map((v) => toVariantResponseDto(v, product))
       : undefined,
@@ -85,7 +88,7 @@ export function toProductResponseDto(
     createdBy: product.createdBy,
     updatedBy: product.updatedBy,
     fssaiLicenseNo: product.fssaiLicenseNo ?? undefined,
-    foodType: product.foodType ?? "n_a",
+    foodType: product.foodType ?? FoodType.NOT_APPLICABLE,
     isReturnable: product.isReturnable ?? false,
     isCancelable: product.isCancelable ?? true,
     isCodAllowed: product.isCodAllowed ?? true,
@@ -99,7 +102,7 @@ export function toStockTransactionResponseDto(tx: StockTransactionDocument): Sto
   return {
     id: String(tx._id),
     variantId: String(tx.variantId),
-    type: tx.type as any,
+    type: tx.type,
     qtyChanged: tx.qtyChanged,
     previousStock: tx.previousStock,
     newStock: tx.newStock,
@@ -109,5 +112,54 @@ export function toStockTransactionResponseDto(tx: StockTransactionDocument): Sto
     updatedBy: tx.updatedBy,
     createdAt: tx.createdAt,
     updatedAt: tx.updatedAt,
+  }
+}
+
+/**
+ * Maps a Mongoose ProductFaq document to the public response shape.
+ * `productName` is only populated by the cross-product admin listing.
+ */
+export function toFaqResponseDto(
+  faq: ProductFaqDocument,
+  productName?: string,
+): FaqResponseDto {
+  return {
+    id: String(faq._id),
+    productId: String(faq.productId),
+    productName: productName ?? undefined,
+    question: faq.question,
+    answer: faq.answer,
+    sortOrder: faq.sortOrder ?? 0,
+    status: faq.status ?? ProductFaqStatus.ACTIVE,
+    createdAt: faq.createdAt,
+    updatedAt: faq.updatedAt,
+    createdBy: faq.createdBy,
+    updatedBy: faq.updatedBy,
+  }
+}
+
+/**
+ * Maps a Mongoose ProductReview document to the public response shape.
+ * `productName` is only populated by the cross-product admin listing.
+ */
+export function toReviewResponseDto(
+  review: ProductReviewDocument,
+  productName?: string,
+): ReviewResponseDto {
+  return {
+    id: String(review._id),
+    productId: String(review.productId),
+    productName: productName ?? undefined,
+    customerName: review.customerName,
+    rating: review.rating,
+    reviewText: review.reviewText ?? "",
+    reviewImages: review.reviewImages ?? [],
+    adminReply: review.adminReply || undefined,
+    isVerifiedPurchase: review.isVerifiedPurchase ?? false,
+    status: review.status ?? ProductReviewStatus.APPROVED,
+    createdAt: review.createdAt,
+    updatedAt: review.updatedAt,
+    createdBy: review.createdBy,
+    updatedBy: review.updatedBy,
   }
 }

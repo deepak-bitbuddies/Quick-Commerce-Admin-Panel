@@ -18,14 +18,22 @@ export interface ApiErrorPayload {
 api.interceptors.response.use(
   (response) => response,
   (error: AxiosError<{ message?: string; code?: string }>) => {
-    // Session cookie missing/expired: bounce to login with a full reload so
-    // the root layout re-reads the (now-absent) session cookie server-side.
+    // Session cookie missing/invalid: clear it server-side before navigating
+    // to /login. The stale cookie has to be gone *before* the /login request
+    // reaches proxy.ts — otherwise the middleware still sees a cookie present,
+    // treats the request as an authenticated user visiting a public path, and
+    // bounces it back to "/", which fetches again, 401s again, and loops
+    // between "/" and "/login" instead of ever reaching the login form.
     if (
       error.response?.status === 401 &&
       typeof window !== "undefined" &&
       window.location.pathname !== "/login"
     ) {
-      window.location.href = "/login"
+      fetch("/api/auth/logout", { method: "POST" })
+        .catch(() => {})
+        .finally(() => {
+          window.location.href = "/login"
+        })
     }
 
     const payload: ApiErrorPayload = {

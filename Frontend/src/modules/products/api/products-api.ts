@@ -1,5 +1,10 @@
 import { api } from "@/lib/axios"
 import type { StockTransferDirection } from "../enums/stock-transfer-direction"
+import type { StockPool } from "../enums/stock-pool"
+import type { StockTransactionType } from "../enums/stock-transaction-type"
+import type { ProductFaqStatus } from "../enums/faq-status"
+import type { ProductReviewStatus } from "../enums/review-status"
+import type { BadgeStatus } from "../enums/badge-status"
 import type {
   Product,
   ProductListParams,
@@ -114,7 +119,7 @@ export async function syncStock(csvText: string): Promise<StockSyncResult> {
 
 export async function adjustVariantStock(
   variantId: string,
-  input: { qtyChanged: number; type: string; poolAffected: "appStock" | "localStock"; reason?: string; reference?: string }
+  input: { qtyChanged: number; type: StockTransactionType; poolAffected: StockPool; reason?: string; reference?: string }
 ): Promise<ProductVariant> {
   const { data } = await api.post<{ data: ProductVariant }>(
     `/products/variants/${variantId}/adjust-stock`,
@@ -164,7 +169,7 @@ export async function getProductFaqs(productId: string): Promise<ProductFaq[]> {
 
 export async function createProductFaq(
   productId: string,
-  input: { question: string; answer: string; sortOrder?: number; status?: "active" | "inactive" }
+  input: { question: string; answer: string; sortOrder?: number; status?: ProductFaqStatus }
 ): Promise<ProductFaq> {
   const { data } = await api.post<{ data: ProductFaq }>(`/products/${productId}/faqs`, input)
   return data.data
@@ -172,7 +177,7 @@ export async function createProductFaq(
 
 export async function updateProductFaq(
   faqId: string,
-  input: { question?: string; answer?: string; sortOrder?: number; status?: "active" | "inactive" }
+  input: { question?: string; answer?: string; sortOrder?: number; status?: ProductFaqStatus }
 ): Promise<ProductFaq> {
   const { data } = await api.patch<{ data: ProductFaq }>(`/products/faqs/${faqId}`, input)
   return data.data
@@ -195,7 +200,7 @@ export async function getProductReviews(productId: string): Promise<ProductRevie
 
 export async function createProductReview(
   productId: string,
-  input: { customerName: string; rating: number; reviewText?: string; status?: "pending" | "approved" | "rejected" }
+  input: { customerName: string; rating: number; reviewText?: string; status?: ProductReviewStatus }
 ): Promise<ProductReview> {
   const { data } = await api.post<{ data: ProductReview }>(`/products/${productId}/reviews`, input)
   return data.data
@@ -203,7 +208,7 @@ export async function createProductReview(
 
 export async function updateProductReview(
   reviewId: string,
-  input: { customerName?: string; rating?: number; reviewText?: string; status?: "pending" | "approved" | "rejected" }
+  input: { customerName?: string; rating?: number; reviewText?: string; status?: ProductReviewStatus }
 ): Promise<ProductReview> {
   const { data } = await api.patch<{ data: ProductReview }>(`/products/reviews/${reviewId}`, input)
   return data.data
@@ -216,7 +221,7 @@ export async function deleteProductReview(reviewId: string): Promise<void> {
 // Product Badges API
 export async function getBadges(params?: {
   search?: string
-  status?: "active" | "inactive"
+  status?: BadgeStatus
   page?: number
   pageSize?: number
 }): Promise<{ badges: ProductBadge[]; total: number }> {
@@ -242,7 +247,7 @@ export async function updateBadge(
     name?: string
     color?: string
     textColor?: string
-    status?: "active" | "inactive"
+    status?: BadgeStatus
   }
 ): Promise<ProductBadge> {
   const { data } = await api.patch<{ data: ProductBadge }>(`/badges/${badgeId}`, input)
@@ -255,7 +260,7 @@ export async function deleteBadge(badgeId: string): Promise<void> {
 
 export async function setBadgeStatus(
   badgeId: string,
-  status: "active" | "inactive"
+  status: BadgeStatus
 ): Promise<ProductBadge> {
   const { data } = await api.patch<{ data: ProductBadge }>(`/badges/${badgeId}/status`, { status })
   return data.data

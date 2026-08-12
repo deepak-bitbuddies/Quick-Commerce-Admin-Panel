@@ -1,10 +1,10 @@
 import { Schema, model, type Types } from "mongoose"
 
-import { ProductStatus, VariantStatus, ProductType, VariantUnit, StockTransactionType, ProductAvailability } from "./enums.js"
+import { ProductStatus, VariantStatus, ProductType, VariantUnit, StockTransactionType, ProductAvailability, FoodType } from "./enums.js"
 
 export interface ProductDocument {
   _id: Types.ObjectId
-  productType: "simple" | "variable"
+  productType: ProductType
   name: string
   normalizedName: string
   description?: string
@@ -23,8 +23,8 @@ export interface ProductDocument {
     keywords?: string[]
   }
   sortOrder: number
-  availability: "in_stock" | "out_of_stock" | "incoming" | "discontinued"
-  status: "draft" | "active" | "inactive" | "archived" | "out_of_stock"
+  availability: ProductAvailability
+  status: ProductStatus
   isDeleted: boolean
   deletedAt?: Date
   deletedBy?: string
@@ -34,7 +34,7 @@ export interface ProductDocument {
   createdAt: Date
   updatedAt: Date
   fssaiLicenseNo?: string
-  foodType?: "veg" | "non_veg" | "egg" | "n_a"
+  foodType?: FoodType
   isReturnable?: boolean
   isCancelable?: boolean
   isCodAllowed?: boolean
@@ -44,7 +44,7 @@ export interface VariantDocument {
   _id: Types.ObjectId
   productId: Types.ObjectId
   name: string
-  unit: "gm" | "kg" | "litre" | "ml" | "pcs" | "dozen" | "pack"
+  unit: VariantUnit
   unitValue: number
   sku: string
   mrp: number
@@ -63,8 +63,8 @@ export interface VariantDocument {
   }
   sortOrder: number
   isDefault: boolean
-  availability: "in_stock" | "out_of_stock" | "incoming" | "discontinued"
-  status: "active" | "inactive"
+  availability: ProductAvailability
+  status: VariantStatus
   isDeleted: boolean
   createdBy: string
   updatedBy: string
@@ -75,7 +75,7 @@ export interface VariantDocument {
 export interface StockTransactionDocument {
   _id: Types.ObjectId
   variantId: Types.ObjectId
-  type: string
+  type: StockTransactionType
   qtyChanged: number
   previousStock: number
   newStock: number
@@ -158,7 +158,7 @@ const productSchema = new Schema<ProductDocument>(
     createdBy: { type: String, required: true },
     updatedBy: { type: String, required: true },
     fssaiLicenseNo: { type: String, trim: true, default: "" },
-    foodType: { type: String, enum: ["veg", "non_veg", "egg", "n_a"], default: "n_a" },
+    foodType: { type: String, enum: Object.values(FoodType), default: FoodType.NOT_APPLICABLE },
     isReturnable: { type: Boolean, default: false },
     isCancelable: { type: Boolean, default: true },
     isCodAllowed: { type: Boolean, default: true },

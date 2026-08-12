@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react"
 import { useForm, Controller } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
-import { z } from "zod"
 import { toast } from "sonner"
 import { CircleNotchIcon } from "@phosphor-icons/react"
 
@@ -13,17 +12,10 @@ import { Input } from "@/components/ui/input"
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { useCreateBadgeMutation, useUpdateBadgeMutation } from "../hooks/use-products"
+import { badgeFormSchema, type BadgeFormValues } from "../schema/badge-schema"
+import { BadgeStatus } from "../enums/badge-status"
 import type { ProductBadge } from "../types/product"
 import type { ApiErrorPayload } from "@/lib/axios"
-
-const badgeFormSchema = z.object({
-  name: z.string().min(1, "Name is required").max(50, "Name cannot exceed 50 characters"),
-  color: z.string().min(3, "Color is required").regex(/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/, "Must be a valid hex color code"),
-  textColor: z.string().min(3, "Text color is required").regex(/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/, "Must be a valid hex color code"),
-  status: z.enum(["active", "inactive"]).optional(),
-})
-
-type BadgeFormValues = z.infer<typeof badgeFormSchema>
 
 interface BadgeDialogProps {
   open: boolean
@@ -58,7 +50,7 @@ export function BadgeDialog({ open, onOpenChange, badge }: BadgeDialogProps) {
       name: "",
       color: "#DBEAFE",
       textColor: "#1E40AF",
-      status: "active",
+      status: BadgeStatus.ACTIVE,
     },
   })
 
@@ -75,14 +67,14 @@ export function BadgeDialog({ open, onOpenChange, badge }: BadgeDialogProps) {
           name: badge.name,
           color: badge.color,
           textColor: badge.textColor,
-          status: badge.status === "deleted" ? "inactive" : badge.status,
+          status: badge.status === BadgeStatus.DELETED ? BadgeStatus.INACTIVE : badge.status,
         })
       } else {
         reset({
           name: "",
           color: "#DBEAFE",
           textColor: "#1E40AF",
-          status: "active",
+          status: BadgeStatus.ACTIVE,
         })
       }
     }
@@ -240,16 +232,16 @@ export function BadgeDialog({ open, onOpenChange, badge }: BadgeDialogProps) {
                       value={field.value}
                       onValueChange={field.onChange}
                       items={[
-                        { value: "active", label: "Active" },
-                        { value: "inactive", label: "Inactive" },
+                        { value: BadgeStatus.ACTIVE, label: "Active" },
+                        { value: BadgeStatus.INACTIVE, label: "Inactive" },
                       ]}
                     >
                       <SelectTrigger className="w-full">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="active">Active</SelectItem>
-                        <SelectItem value="inactive">Inactive</SelectItem>
+                        <SelectItem value={BadgeStatus.ACTIVE}>Active</SelectItem>
+                        <SelectItem value={BadgeStatus.INACTIVE}>Inactive</SelectItem>
                       </SelectContent>
                     </Select>
                   )}

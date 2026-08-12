@@ -3,7 +3,6 @@
 import { useState, useEffect } from "react"
 import { useForm, Controller } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
-import { z } from "zod"
 import { toast } from "sonner"
 import {
   CircleNotchIcon,
@@ -49,29 +48,9 @@ import {
 import type { Product, ProductVariant } from "../types/product"
 import type { ApiErrorPayload } from "@/lib/axios"
 import { StockTransferDirection } from "../enums/stock-transfer-direction"
-
-const adjustStockSchema = z.object({
-  qtyChanged: z.coerce
-    .number()
-    .int("Quantity must be an integer")
-    .refine((val) => val > 0, "Stock change quantity must be positive"),
-  type: z.enum([
-    "INITIAL_STOCK",
-    "PURCHASE",
-    "RETURN",
-    "DAMAGE",
-    "EXPIRY",
-    "TRANSFER",
-    "MANUAL_ADJUSTMENT",
-    "APP_SALE",
-    "LOCAL_SALE",
-    "ORDER_CANCELLATION",
-  ]),
-  poolAffected: z.enum(["appStock", "localStock"]),
-  reason: z.string().max(500).optional(),
-})
-
-type AdjustStockValues = z.infer<typeof adjustStockSchema>
+import { StockPool } from "../enums/stock-pool"
+import { StockTransactionType } from "../enums/stock-transaction-type"
+import { adjustStockSchema, transferStockSchema, type AdjustStockValues, type TransferStockValues } from "../schema/stock-schema"
 
 interface StockAdjustDialogProps {
   open: boolean
@@ -99,8 +78,8 @@ export function StockAdjustDialog({
     resolver: zodResolver(adjustStockSchema) as any,
     defaultValues: {
       qtyChanged: 1,
-      type: "PURCHASE",
-      poolAffected: "localStock",
+      type: StockTransactionType.PURCHASE,
+      poolAffected: StockPool.LOCAL_STOCK,
       reason: "",
     },
   })
@@ -109,8 +88,8 @@ export function StockAdjustDialog({
     if (open) {
       reset({
         qtyChanged: 1,
-        type: actionType === "add" ? "PURCHASE" : "DAMAGE",
-        poolAffected: "localStock",
+        type: actionType === "add" ? StockTransactionType.PURCHASE : StockTransactionType.DAMAGE,
+        poolAffected: StockPool.LOCAL_STOCK,
         reason: "",
       })
     }
@@ -120,7 +99,7 @@ export function StockAdjustDialog({
 
   const handleActionChange = (type: "add" | "deduct") => {
     setActionType(type)
-    setValue("type", type === "add" ? "PURCHASE" : "DAMAGE")
+    setValue("type", type === "add" ? StockTransactionType.PURCHASE : StockTransactionType.DAMAGE)
   }
 
   const onSubmit = handleSubmit((values) => {
@@ -210,16 +189,16 @@ export function StockAdjustDialog({
                     value={field.value}
                     onValueChange={field.onChange}
                     items={[
-                      { value: "localStock", label: "Local Store Stock (localStock)" },
-                      { value: "appStock", label: "App Store Stock (appStock)" },
+                      { value: StockPool.LOCAL_STOCK, label: "Local Store Stock (localStock)" },
+                      { value: StockPool.APP_STOCK, label: "App Store Stock (appStock)" },
                     ]}
                   >
                     <SelectTrigger className="w-full">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="localStock">Local Store Stock (localStock)</SelectItem>
-                      <SelectItem value="appStock">App Store Stock (appStock)</SelectItem>
+                      <SelectItem value={StockPool.LOCAL_STOCK}>Local Store Stock (localStock)</SelectItem>
+                      <SelectItem value={StockPool.APP_STOCK}>App Store Stock (appStock)</SelectItem>
                     </SelectContent>
                   </Select>
                   {fieldState.invalid && <FieldError errors={[{ message: fieldState.error?.message }]} />}
@@ -240,15 +219,15 @@ export function StockAdjustDialog({
                     items={
                       actionType === "add"
                         ? [
-                            { value: "PURCHASE", label: "Supplier Restock / Purchase (PURCHASE)" },
-                            { value: "RETURN", label: "Customer Return (RETURN)" },
-                            { value: "ORDER_CANCELLATION", label: "Order Cancellation (ORDER_CANCELLATION)" },
-                            { value: "MANUAL_ADJUSTMENT", label: "Manual adjustment / Restock (MANUAL_ADJUSTMENT)" },
+                            { value: StockTransactionType.PURCHASE, label: "Supplier Restock / Purchase (PURCHASE)" },
+                            { value: StockTransactionType.RETURN, label: "Customer Return (RETURN)" },
+                            { value: StockTransactionType.ORDER_CANCELLATION, label: "Order Cancellation (ORDER_CANCELLATION)" },
+                            { value: StockTransactionType.MANUAL_ADJUSTMENT, label: "Manual adjustment / Restock (MANUAL_ADJUSTMENT)" },
                           ]
                         : [
-                            { value: "DAMAGE", label: "Broken / Damaged Stock (DAMAGE)" },
-                            { value: "EXPIRY", label: "Expired Product (EXPIRY)" },
-                            { value: "MANUAL_ADJUSTMENT", label: "Manual Shrinkage Correct (MANUAL_ADJUSTMENT)" },
+                            { value: StockTransactionType.DAMAGE, label: "Broken / Damaged Stock (DAMAGE)" },
+                            { value: StockTransactionType.EXPIRY, label: "Expired Product (EXPIRY)" },
+                            { value: StockTransactionType.MANUAL_ADJUSTMENT, label: "Manual Shrinkage Correct (MANUAL_ADJUSTMENT)" },
                           ]
                     }
                   >
@@ -258,16 +237,16 @@ export function StockAdjustDialog({
                     <SelectContent>
                       {actionType === "add" ? (
                         <>
-                          <SelectItem value="PURCHASE">Supplier Restock / Purchase (PURCHASE)</SelectItem>
-                          <SelectItem value="RETURN">Customer Return (RETURN)</SelectItem>
-                          <SelectItem value="ORDER_CANCELLATION">Order Cancellation (ORDER_CANCELLATION)</SelectItem>
-                          <SelectItem value="MANUAL_ADJUSTMENT">Manual adjustment / Restock (MANUAL_ADJUSTMENT)</SelectItem>
+                          <SelectItem value={StockTransactionType.PURCHASE}>Supplier Restock / Purchase (PURCHASE)</SelectItem>
+                          <SelectItem value={StockTransactionType.RETURN}>Customer Return (RETURN)</SelectItem>
+                          <SelectItem value={StockTransactionType.ORDER_CANCELLATION}>Order Cancellation (ORDER_CANCELLATION)</SelectItem>
+                          <SelectItem value={StockTransactionType.MANUAL_ADJUSTMENT}>Manual adjustment / Restock (MANUAL_ADJUSTMENT)</SelectItem>
                         </>
                       ) : (
                         <>
-                          <SelectItem value="DAMAGE">Broken / Damaged Stock (DAMAGE)</SelectItem>
-                          <SelectItem value="EXPIRY">Expired Product (EXPIRY)</SelectItem>
-                          <SelectItem value="MANUAL_ADJUSTMENT">Manual Shrinkage Correct (MANUAL_ADJUSTMENT)</SelectItem>
+                          <SelectItem value={StockTransactionType.DAMAGE}>Broken / Damaged Stock (DAMAGE)</SelectItem>
+                          <SelectItem value={StockTransactionType.EXPIRY}>Expired Product (EXPIRY)</SelectItem>
+                          <SelectItem value={StockTransactionType.MANUAL_ADJUSTMENT}>Manual Shrinkage Correct (MANUAL_ADJUSTMENT)</SelectItem>
                         </>
                       )}
                     </SelectContent>
@@ -368,14 +347,14 @@ export function StockHistoryDialog({
                   let badgeColor: "default" | "secondary" | "destructive" | "outline" = "secondary"
                   let customBadgeClass = "text-[9px] uppercase font-bold tracking-wider"
 
-                  if (["RESTOCK", "PURCHASE", "INITIAL_STOCK"].includes(tx.type)) {
+                  if ((["RESTOCK", StockTransactionType.PURCHASE, StockTransactionType.INITIAL_STOCK] as string[]).includes(tx.type)) {
                     badgeColor = "default"
-                  } else if (["DAMAGE", "EXPIRY"].includes(tx.type)) {
+                  } else if (([StockTransactionType.DAMAGE, StockTransactionType.EXPIRY] as string[]).includes(tx.type)) {
                     badgeColor = "destructive"
-                  } else if (tx.type === "APP_SALE") {
+                  } else if (tx.type === StockTransactionType.APP_SALE) {
                     badgeColor = "outline"
                     customBadgeClass += " bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/20 dark:text-emerald-400 dark:border-emerald-900"
-                  } else if (tx.type === "LOCAL_SALE") {
+                  } else if (tx.type === StockTransactionType.LOCAL_SALE) {
                     badgeColor = "outline"
                     customBadgeClass += " bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/20 dark:text-amber-400 dark:border-amber-900"
                   }
@@ -424,14 +403,6 @@ export function StockHistoryDialog({
     </Dialog>
   )
 }
-
-const transferStockSchema = z.object({
-  qty: z.coerce.number().int().positive("Transfer quantity must be positive"),
-  direction: z.nativeEnum(StockTransferDirection),
-  reason: z.string().max(200).optional(),
-})
-
-type TransferStockValues = z.infer<typeof transferStockSchema>
 
 interface StockTransferDialogProps {
   open: boolean

@@ -50,7 +50,7 @@ import {
   useStockHistoryQuery,
 } from "@/modules/products/hooks/use-products"
 import type { ApiErrorPayload } from "@/lib/axios"
-import { StockTransferDirection } from "@/modules/products"
+import { StockTransferDirection, StockTransactionType, StockPool } from "@/modules/products"
 
 // Zod schemas for the forms
 const transferStockSchema = z.object({
@@ -64,19 +64,8 @@ const adjustStockSchema = z.object({
     .number()
     .int("Quantity must be an integer")
     .refine((val) => val > 0, "Stock change quantity must be positive"),
-  type: z.enum([
-    "INITIAL_STOCK",
-    "PURCHASE",
-    "RETURN",
-    "DAMAGE",
-    "EXPIRY",
-    "TRANSFER",
-    "MANUAL_ADJUSTMENT",
-    "APP_SALE",
-    "LOCAL_SALE",
-    "ORDER_CANCELLATION",
-  ]),
-  poolAffected: z.enum(["appStock", "localStock"]),
+  type: z.nativeEnum(StockTransactionType),
+  poolAffected: z.nativeEnum(StockPool),
   reason: z.string().max(200).optional(),
 })
 
@@ -112,15 +101,15 @@ export function VariantStockManagePage() {
     resolver: zodResolver(adjustStockSchema) as any,
     defaultValues: {
       qtyChanged: 1,
-      type: "PURCHASE",
-      poolAffected: "localStock",
+      type: StockTransactionType.PURCHASE,
+      poolAffected: StockPool.LOCAL_STOCK,
       reason: "",
     }
   })
 
   // Set default type when action toggles
   useEffect(() => {
-    adjustForm.setValue("type", adjustAction === "add" ? "PURCHASE" : "DAMAGE")
+    adjustForm.setValue("type", adjustAction === "add" ? StockTransactionType.PURCHASE : StockTransactionType.DAMAGE)
   }, [adjustAction, adjustForm])
 
   if (isDetailLoading) {
@@ -189,7 +178,7 @@ export function VariantStockManagePage() {
           toast.success("Relative stock adjustment ledger updated!")
           adjustForm.reset({
             qtyChanged: 1,
-            type: adjustAction === "add" ? "PURCHASE" : "DAMAGE",
+            type: adjustAction === "add" ? StockTransactionType.PURCHASE : StockTransactionType.DAMAGE,
             poolAffected: values.poolAffected,
             reason: "",
           })
@@ -331,16 +320,16 @@ export function VariantStockManagePage() {
                         value={field.value}
                         onValueChange={field.onChange}
                         items={[
-                          { value: "localStock", label: "Local Shelf Stock (localStock)" },
-                          { value: "appStock", label: "Mobile App Stock (appStock)" },
+                          { value: StockPool.LOCAL_STOCK, label: "Local Shelf Stock (localStock)" },
+                          { value: StockPool.APP_STOCK, label: "Mobile App Stock (appStock)" },
                         ]}
                       >
                         <SelectTrigger className="w-full cursor-pointer">
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="localStock">Local Shelf Stock (localStock)</SelectItem>
-                          <SelectItem value="appStock">Mobile App Stock (appStock)</SelectItem>
+                          <SelectItem value={StockPool.LOCAL_STOCK}>Local Shelf Stock (localStock)</SelectItem>
+                          <SelectItem value={StockPool.APP_STOCK}>Mobile App Stock (appStock)</SelectItem>
                         </SelectContent>
                       </Select>
                       {fieldState.invalid && <FieldError errors={[{ message: fieldState.error?.message }]} />}
@@ -360,15 +349,15 @@ export function VariantStockManagePage() {
                         items={
                           adjustAction === "add"
                             ? [
-                                { value: "PURCHASE", label: "Supplier Purchase / Restock (PURCHASE)" },
-                                { value: "RETURN", label: "Customer Return (RETURN)" },
-                                { value: "ORDER_CANCELLATION", label: "Order Cancellation (ORDER_CANCELLATION)" },
-                                { value: "MANUAL_ADJUSTMENT", label: "Manual Override Adjust (MANUAL_ADJUSTMENT)" },
+                                { value: StockTransactionType.PURCHASE, label: "Supplier Purchase / Restock (PURCHASE)" },
+                                { value: StockTransactionType.RETURN, label: "Customer Return (RETURN)" },
+                                { value: StockTransactionType.ORDER_CANCELLATION, label: "Order Cancellation (ORDER_CANCELLATION)" },
+                                { value: StockTransactionType.MANUAL_ADJUSTMENT, label: "Manual Override Adjust (MANUAL_ADJUSTMENT)" },
                               ]
                             : [
-                                { value: "DAMAGE", label: "Damaged / Broken Product (DAMAGE)" },
-                                { value: "EXPIRY", label: "Expired Product (EXPIRY)" },
-                                { value: "MANUAL_ADJUSTMENT", label: "Manual Stock Correction (MANUAL_ADJUSTMENT)" },
+                                { value: StockTransactionType.DAMAGE, label: "Damaged / Broken Product (DAMAGE)" },
+                                { value: StockTransactionType.EXPIRY, label: "Expired Product (EXPIRY)" },
+                                { value: StockTransactionType.MANUAL_ADJUSTMENT, label: "Manual Stock Correction (MANUAL_ADJUSTMENT)" },
                               ]
                         }
                       >
@@ -378,16 +367,16 @@ export function VariantStockManagePage() {
                         <SelectContent>
                           {adjustAction === "add" ? (
                             <>
-                              <SelectItem value="PURCHASE">Supplier Purchase / Restock (PURCHASE)</SelectItem>
-                              <SelectItem value="RETURN">Customer Return (RETURN)</SelectItem>
-                              <SelectItem value="ORDER_CANCELLATION">Order Cancellation (ORDER_CANCELLATION)</SelectItem>
-                              <SelectItem value="MANUAL_ADJUSTMENT">Manual Override Adjust (MANUAL_ADJUSTMENT)</SelectItem>
+                              <SelectItem value={StockTransactionType.PURCHASE}>Supplier Purchase / Restock (PURCHASE)</SelectItem>
+                              <SelectItem value={StockTransactionType.RETURN}>Customer Return (RETURN)</SelectItem>
+                              <SelectItem value={StockTransactionType.ORDER_CANCELLATION}>Order Cancellation (ORDER_CANCELLATION)</SelectItem>
+                              <SelectItem value={StockTransactionType.MANUAL_ADJUSTMENT}>Manual Override Adjust (MANUAL_ADJUSTMENT)</SelectItem>
                             </>
                           ) : (
                             <>
-                              <SelectItem value="DAMAGE">Damaged / Broken Product (DAMAGE)</SelectItem>
-                              <SelectItem value="EXPIRY">Expired Product (EXPIRY)</SelectItem>
-                              <SelectItem value="MANUAL_ADJUSTMENT">Manual Stock Correction (MANUAL_ADJUSTMENT)</SelectItem>
+                              <SelectItem value={StockTransactionType.DAMAGE}>Damaged / Broken Product (DAMAGE)</SelectItem>
+                              <SelectItem value={StockTransactionType.EXPIRY}>Expired Product (EXPIRY)</SelectItem>
+                              <SelectItem value={StockTransactionType.MANUAL_ADJUSTMENT}>Manual Stock Correction (MANUAL_ADJUSTMENT)</SelectItem>
                             </>
                           )}
                         </SelectContent>
@@ -532,15 +521,15 @@ export function VariantStockManagePage() {
                   let badgeVariant: "default" | "secondary" | "destructive" | "outline" = "secondary"
                   let badgeClass = "capitalize py-0.5 text-[9px] font-bold tracking-wider"
 
-                  if (["RESTOCK", "PURCHASE", "INITIAL_STOCK"].includes(tx.type)) {
+                  if ((["RESTOCK", StockTransactionType.PURCHASE, StockTransactionType.INITIAL_STOCK] as string[]).includes(tx.type)) {
                     badgeVariant = "default"
-                  } else if (tx.type === "APP_SALE") {
+                  } else if (tx.type === StockTransactionType.APP_SALE) {
                     badgeVariant = "outline"
                     badgeClass += " bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/20 dark:text-emerald-400 dark:border-emerald-900"
-                  } else if (tx.type === "LOCAL_SALE") {
+                  } else if (tx.type === StockTransactionType.LOCAL_SALE) {
                     badgeVariant = "outline"
                     badgeClass += " bg-amber-50 text-amber-700 border-amber-250 dark:bg-amber-950/20 dark:text-amber-400 dark:border-amber-900"
-                  } else if (["DAMAGE", "EXPIRY"].includes(tx.type)) {
+                  } else if (([StockTransactionType.DAMAGE, StockTransactionType.EXPIRY] as string[]).includes(tx.type)) {
                     badgeVariant = "destructive"
                   }
 

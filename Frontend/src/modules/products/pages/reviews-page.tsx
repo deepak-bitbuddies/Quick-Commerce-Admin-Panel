@@ -45,6 +45,7 @@ import {
   useProductsQuery,
 } from "@/modules/products/hooks/use-products"
 import type { ProductReview } from "@/modules/products/types/product"
+import { ProductReviewStatus } from "@/modules/products/enums/review-status"
 
 export function ReviewsPage() {
   const router = useRouter()
@@ -66,11 +67,11 @@ export function ReviewsPage() {
   const [reviewCustomerName, setReviewCustomerName] = useState("")
   const [reviewRating, setReviewRating] = useState("5")
   const [reviewText, setReviewText] = useState("")
-  const [reviewStatus, setReviewStatus] = useState<"pending" | "approved" | "rejected">("approved")
+  const [reviewStatus, setReviewStatus] = useState<ProductReviewStatus>(ProductReviewStatus.APPROVED)
 
   // Filter state
   const [searchFilter, setSearchFilter] = useState("")
-  const [statusFilter, setStatusFilter] = useState<"all" | "pending" | "approved" | "rejected">("all")
+  const [statusFilter, setStatusFilter] = useState<"all" | ProductReviewStatus>("all")
 
   const handleOpenReviewModal = (review?: ProductReview) => {
     if (review) {
@@ -86,7 +87,7 @@ export function ReviewsPage() {
       setReviewCustomerName("")
       setReviewRating("5")
       setReviewText("")
-      setReviewStatus("approved")
+      setReviewStatus(ProductReviewStatus.APPROVED)
     }
     setReviewModalOpen(true)
   }
@@ -153,7 +154,7 @@ export function ReviewsPage() {
     }
   }
 
-  const handleUpdateReviewStatus = (reviewId: string, prodId: string, status: "pending" | "approved" | "rejected") => {
+  const handleUpdateReviewStatus = (reviewId: string, prodId: string, status: ProductReviewStatus) => {
     updateReviewMutation.mutate(
       { reviewId, productId: prodId, input: { status } },
       {
@@ -176,9 +177,16 @@ export function ReviewsPage() {
       rev.reviewText.toLowerCase().includes(searchFilter.toLowerCase())
     
     const matchesStatus = statusFilter === "all" ? true : rev.status === statusFilter
-    
+
     return matchesSearch && matchesStatus
   })
+
+  const statusFilterOptions: Array<{ value: "all" | ProductReviewStatus; label: string }> = [
+    { value: "all", label: "All Statuses" },
+    { value: ProductReviewStatus.PENDING, label: "Pending" },
+    { value: ProductReviewStatus.APPROVED, label: "Approved" },
+    { value: ProductReviewStatus.REJECTED, label: "Rejected" },
+  ]
 
   return (
     <div className="space-y-6">
@@ -200,24 +208,19 @@ export function ReviewsPage() {
           className="max-w-md bg-white dark:bg-zinc-950"
         />
 
-        <Select
+        <Select<"all" | ProductReviewStatus>
           value={statusFilter}
           onValueChange={(val) => setStatusFilter((val ?? "all") as typeof statusFilter)}
-          items={[
-            { value: "all", label: "All Statuses" },
-            { value: "pending", label: "Pending" },
-            { value: "approved", label: "Approved" },
-            { value: "rejected", label: "Rejected" },
-          ]}
+          items={statusFilterOptions}
         >
           <SelectTrigger className="h-9 rounded-lg bg-zinc-100 dark:bg-zinc-900 text-xs font-semibold text-zinc-700 dark:text-zinc-300">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">All Statuses</SelectItem>
-            <SelectItem value="pending">Pending</SelectItem>
-            <SelectItem value="approved">Approved</SelectItem>
-            <SelectItem value="rejected">Rejected</SelectItem>
+            <SelectItem value={ProductReviewStatus.PENDING}>Pending</SelectItem>
+            <SelectItem value={ProductReviewStatus.APPROVED}>Approved</SelectItem>
+            <SelectItem value={ProductReviewStatus.REJECTED}>Rejected</SelectItem>
           </SelectContent>
         </Select>
       </div>
@@ -273,9 +276,9 @@ export function ReviewsPage() {
                       <TableCell className="p-4 text-center align-top">
                         <Badge
                           variant={
-                            rev.status === "approved"
+                            rev.status === ProductReviewStatus.APPROVED
                               ? "default"
-                              : rev.status === "pending"
+                              : rev.status === ProductReviewStatus.PENDING
                               ? "secondary"
                               : "destructive"
                           }
@@ -285,12 +288,12 @@ export function ReviewsPage() {
                         </Badge>
                       </TableCell>
                       <TableCell className="p-4 text-center align-top space-x-1 space-y-1 whitespace-normal">
-                        {rev.status === "pending" && (
+                        {rev.status === ProductReviewStatus.PENDING && (
                           <>
                             <Button
                               variant="outline"
                               size="sm"
-                              onClick={() => handleUpdateReviewStatus(rev._id, prodId, "approved")}
+                              onClick={() => handleUpdateReviewStatus(rev._id, prodId, ProductReviewStatus.APPROVED)}
                               className="border-emerald-200 text-emerald-600 bg-emerald-50/50 hover:bg-emerald-50 dark:border-emerald-900/50 dark:text-emerald-400 dark:bg-emerald-950/20 cursor-pointer"
                             >
                               <CheckCircleIcon className="size-3.5 mr-1" /> Approve
@@ -298,7 +301,7 @@ export function ReviewsPage() {
                             <Button
                               variant="outline"
                               size="sm"
-                              onClick={() => handleUpdateReviewStatus(rev._id, prodId, "rejected")}
+                              onClick={() => handleUpdateReviewStatus(rev._id, prodId, ProductReviewStatus.REJECTED)}
                               className="border-rose-200 text-rose-600 bg-rose-50/50 hover:bg-rose-50 dark:border-rose-900/50 dark:text-rose-400 dark:bg-rose-950/20 cursor-pointer"
                             >
                               <XCircleIcon className="size-3.5 mr-1" /> Reject
@@ -393,18 +396,18 @@ export function ReviewsPage() {
                   value={reviewStatus}
                   onValueChange={(val) => setReviewStatus((val ?? reviewStatus) as typeof reviewStatus)}
                   items={[
-                    { value: "approved", label: "Approved" },
-                    { value: "pending", label: "Pending" },
-                    { value: "rejected", label: "Rejected" },
+                    { value: ProductReviewStatus.APPROVED, label: "Approved" },
+                    { value: ProductReviewStatus.PENDING, label: "Pending" },
+                    { value: ProductReviewStatus.REJECTED, label: "Rejected" },
                   ]}
                 >
                   <SelectTrigger id="global-rev-status" className="w-full">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="approved">Approved</SelectItem>
-                    <SelectItem value="pending">Pending</SelectItem>
-                    <SelectItem value="rejected">Rejected</SelectItem>
+                    <SelectItem value={ProductReviewStatus.APPROVED}>Approved</SelectItem>
+                    <SelectItem value={ProductReviewStatus.PENDING}>Pending</SelectItem>
+                    <SelectItem value={ProductReviewStatus.REJECTED}>Rejected</SelectItem>
                   </SelectContent>
                 </Select>
               </div>

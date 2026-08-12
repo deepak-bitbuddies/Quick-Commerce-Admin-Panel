@@ -1,4 +1,15 @@
-import type { ProductStatus, VariantStatus, ProductType, VariantUnit, StockTransactionType, ProductAvailability } from "./enums.js"
+import type {
+  ProductStatus,
+  VariantStatus,
+  ProductType,
+  VariantUnit,
+  StockTransactionType,
+  ProductAvailability,
+  StockPool,
+  FoodType,
+  ProductFaqStatus,
+  ProductReviewStatus,
+} from "./enums.js"
 
 export interface VariantInventoryDto {
   availableStock: number
@@ -16,7 +27,7 @@ export interface CreateVariantDto {
   sku?: string // auto-generated if omitted
   mrp: number // in Paise
   sellingPrice: number // in Paise
-  offerPrice?: number // in Paise, optional
+  offerPrice?: number | null // in Paise, optional
   costPrice: number // in Paise
   primaryImage?: string
   galleryImages?: string[]
@@ -56,7 +67,7 @@ export interface CreateProductDto {
   status?: ProductStatus
   variants?: CreateVariantDto[]
   fssaiLicenseNo?: string
-  foodType?: "veg" | "non_veg" | "egg" | "n_a"
+  foodType?: FoodType
   isReturnable?: boolean
   isCancelable?: boolean
   isCodAllowed?: boolean
@@ -78,7 +89,7 @@ export interface UpdateProductDto {
   availability?: ProductAvailability
   status?: ProductStatus
   fssaiLicenseNo?: string | null
-  foodType?: "veg" | "non_veg" | "egg" | "n_a"
+  foodType?: FoodType
   isReturnable?: boolean
   isCancelable?: boolean
   isCodAllowed?: boolean
@@ -168,7 +179,7 @@ export interface ProductResponseDto {
   createdBy: string
   updatedBy: string
   fssaiLicenseNo?: string
-  foodType?: "veg" | "non_veg" | "egg" | "n_a"
+  foodType?: FoodType
   isReturnable?: boolean
   isCancelable?: boolean
   isCodAllowed?: boolean
@@ -177,7 +188,7 @@ export interface ProductResponseDto {
 export interface AdjustStockDto {
   qtyChanged: number
   type: StockTransactionType
-  poolAffected: "appStock" | "localStock"
+  poolAffected: StockPool
   reason?: string
   reference?: string
 }
@@ -201,4 +212,83 @@ export interface StockTransactionResponseDto {
   updatedBy: string;
   createdAt: Date;
   updatedAt: Date;
+}
+
+export interface ProductsStatsDto {
+  totalProducts: number
+  activeProducts: number
+  inactiveProducts: number
+  draftProducts: number
+  outOfStock: number
+  lowStock: number
+  archivedProducts: number
+}
+
+// --- Product FAQ DTOs ---
+
+export interface CreateFaqDto {
+  question: string
+  answer: string
+  sortOrder?: number
+  status?: ProductFaqStatus
+}
+
+export interface UpdateFaqDto {
+  question?: string
+  answer?: string
+  sortOrder?: number
+  status?: ProductFaqStatus
+}
+
+export interface FaqResponseDto {
+  id: string
+  productId: string
+  productName?: string
+  question: string
+  answer: string
+  sortOrder: number
+  status: ProductFaqStatus
+  createdAt: Date
+  updatedAt: Date
+  createdBy: string
+  updatedBy: string
+}
+
+// --- Product Review DTOs ---
+
+export interface CreateReviewDto {
+  customerName: string
+  rating: number
+  reviewText?: string
+  reviewImages?: string[]
+  adminReply?: string
+  isVerifiedPurchase?: boolean
+  status?: ProductReviewStatus
+}
+
+export interface UpdateReviewDto {
+  customerName?: string
+  rating?: number
+  reviewText?: string
+  reviewImages?: string[]
+  adminReply?: string
+  isVerifiedPurchase?: boolean
+  status?: ProductReviewStatus
+}
+
+export interface ReviewResponseDto {
+  id: string
+  productId: string
+  productName?: string
+  customerName: string
+  rating: number
+  reviewText: string
+  reviewImages: string[]
+  adminReply?: string
+  isVerifiedPurchase: boolean
+  status: ProductReviewStatus
+  createdAt: Date
+  updatedAt: Date
+  createdBy: string
+  updatedBy: string
 }

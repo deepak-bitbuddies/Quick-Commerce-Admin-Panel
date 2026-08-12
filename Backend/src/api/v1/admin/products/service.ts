@@ -4,13 +4,16 @@ import {
   createProduct as dbCreateProduct,
   findProductById,
   findProductBySlug,
+  findProductByNormalizedName,
   listProducts as dbListProducts,
   updateProduct as dbUpdateProduct,
   softDeleteProduct as dbSoftDeleteProduct,
   createVariant as dbCreateVariant,
   findVariantById,
   findVariantBySku,
+  variantSkuExists,
   findVariantsByProductId,
+  findVariantsByProductIds,
   updateVariant as dbUpdateVariant,
   softDeleteVariantsByProductId,
   duplicateProduct as dbDuplicateProduct,
@@ -21,6 +24,11 @@ import {
   restoreVariantsByProductId,
   permanentlyDeleteProduct as dbPermanentlyDeleteProduct,
   permanentlyDeleteVariantsByProductId,
+  permanentlyDeleteVariant as dbPermanentlyDeleteVariant,
+  countProductsByStatus,
+  countArchivedProducts,
+  countOutOfStockVariants,
+  countLowStockVariants,
   type ListProductsFilters,
 } from "./repository.js"
 import {
@@ -29,14 +37,16 @@ import {
   type UpdateProductDto,
   type UpdateVariantDto,
   type AdjustStockDto,
+  type ProductsStatsDto,
 } from "./dto.js"
-import { ProductStatus, VariantStatus, StockTransactionType, ProductAvailability, StockTransferDirection } from "./enums.js"
-import { CatalogNodeModel } from "../categories/model.js"
-import { BrandModel } from "../brands/model.js"
-import { TaxRateModel } from "../tax-rates/model.js"
+import { ProductStatus, VariantStatus, StockTransactionType, ProductAvailability, StockTransferDirection, StockPool } from "./enums.js"
+import { CSV_HEADER_ALIASES, StockTransactionReference, RUPEES_TO_PAISE_MULTIPLIER } from "./constants.js"
+import { findCatalogNodeById } from "../categories/index.js"
+import { findBrandById } from "../brands/index.js"
+import { findTaxRateById } from "../tax-rates/index.js"
+import { findBadgeById } from "../badges/index.js"
 import { ConflictError, NotFoundError, ValidationError } from "../../../../shared/errors/index.js"
-import { ProductModel, VariantModel, type ProductDocument, type VariantDocument, type StockTransactionDocument } from "./model.js"
-import { BadgeModel } from "../badges/model.js"
+import type { ProductDocument, VariantDocument, StockTransactionDocument } from "./model.js"
 import { env } from "../../../../core/config/env.js"
 
 export interface ProductWithVariants {
@@ -89,7 +99,7 @@ export async function generateSku(productName: string, unit: string, unitValue: 
 
   let count = 1
   let sku = `${prefix}-${unitStr}-${String(count).padStart(4, "0")}`
-  while (await VariantModel.exists({ sku })) {
+  while (await variantSkuExists(sku)) {
     count++
     sku = `${prefix}-${unitStr}-${String(count).padStart(4, "0")}`
   }
@@ -97,19 +107,22 @@ export async function generateSku(productName: string, unit: string, unitValue: 
 }
 
 /**
- * Validates Category, Sub-Category, Brand, Tax, and Badges referential integrity.
+ * Validates Category, Sub-Category, Brand, Tax, and Badges referential
+ * integrity by delegating to each sibling module's own exported
+ * existence-check — never touches another module's Mongoose model
+ * directly, preserving each module's own repository/service boundary.
  */
 async function validateReferences(
   dto: { categoryId: string; subCategoryId?: string; brandId: string; taxId: string; badgeIds?: string[] }
 ): Promise<void> {
-  const categoryExists = await CatalogNodeModel.exists({ _id: dto.categoryId, isDeleted: false })
-  if (!categoryExists) {
+  const category = await findCatalogNodeById(dto.categoryId)
+  if (!category || category.isDeleted) {
     throw new NotFoundError(`Category with ID '${dto.categoryId}' not found`)
   }
 
   if (dto.subCategoryId) {
-    const subCategoryExists = await CatalogNodeModel.exists({ _id: dto.subCategoryId, isDeleted: false })
-    if (!subCategoryExists) {
+    const subCategory = await findCatalogNodeById(dto.subCategoryId)
+    if (!subCategory || subCategory.isDeleted) {
       throw new NotFoundError(`Sub-Category with ID '${dto.subCategoryId}' not found`)
     }
   }
@@ -117,16 +130,16 @@ async function validateReferences(
   if (!Types.ObjectId.isValid(dto.brandId)) {
     throw new ValidationError("Invalid brandId format")
   }
-  const brandExists = await BrandModel.exists({ _id: new Types.ObjectId(dto.brandId), isDeleted: false })
-  if (!brandExists) {
+  const brand = await findBrandById(dto.brandId)
+  if (!brand) {
     throw new NotFoundError(`Brand with ID '${dto.brandId}' not found`)
   }
 
   if (!Types.ObjectId.isValid(dto.taxId)) {
     throw new ValidationError("Invalid taxId format")
   }
-  const taxExists = await TaxRateModel.exists({ _id: new Types.ObjectId(dto.taxId), isDeleted: false })
-  if (!taxExists) {
+  const taxRate = await findTaxRateById(dto.taxId)
+  if (!taxRate) {
     throw new NotFoundError(`Tax with ID '${dto.taxId}' not found`)
   }
 
@@ -135,8 +148,8 @@ async function validateReferences(
       if (!Types.ObjectId.isValid(bId)) {
         throw new ValidationError(`Invalid badge ID format: ${bId}`)
       }
-      const badgeExists = await BadgeModel.exists({ _id: new Types.ObjectId(bId), isDeleted: false })
-      if (!badgeExists) {
+      const badge = await findBadgeById(bId)
+      if (!badge) {
         throw new NotFoundError(`Badge with ID '${bId}' not found`)
       }
     }
@@ -149,7 +162,7 @@ async function validateReferences(
 export async function createProduct(dto: CreateProductDto, createdBy: string): Promise<ProductWithVariants> {
   const normalizedName = dto.name.trim().toLowerCase()
 
-  const existingProduct = await ProductModel.findOne({ normalizedName, isDeleted: false })
+  const existingProduct = await findProductByNormalizedName(normalizedName)
   if (existingProduct) {
     throw new ConflictError(`Product with name '${dto.name}' already exists`)
   }
@@ -268,7 +281,7 @@ export async function createProduct(dto: CreateProductDto, createdBy: string): P
           previousStock: 0,
           newStock: availableStock,
           reason: "Initial stock setup on product creation",
-          reference: "INITIAL_CREATION",
+          reference: StockTransactionReference.INITIAL_CREATION,
           createdBy,
           updatedBy: createdBy,
         })
@@ -286,18 +299,15 @@ export async function listProducts(filters: ListProductsFilters): Promise<Pagina
   const { products, total } = await dbListProducts(filters)
   const productIds = products.map((p) => p._id)
 
-  const allVariants = await VariantModel.find({
-    productId: { $in: productIds },
-    isDeleted: filters.showArchived === true || filters.showArchived === "true",
-  })
-    .sort({ sortOrder: 1, mrp: 1 })
-    .lean()
-    .exec()
+  const allVariants = await findVariantsByProductIds(
+    productIds,
+    filters.showArchived === true || filters.showArchived === "true",
+  )
 
   const productListWithVariants = products.map((product) => {
     const variants = allVariants.filter(
-      (v: any) => v.productId.toString() === product._id.toString()
-    ) as VariantDocument[]
+      (v) => v.productId.toString() === product._id.toString()
+    )
     return {
       ...product,
       variants,
@@ -364,7 +374,7 @@ export async function updateProduct(
   if (dto.name !== undefined) {
     const normalizedName = dto.name.trim().toLowerCase()
     if (normalizedName !== product.normalizedName) {
-      const nameExists = await ProductModel.findOne({ normalizedName, isDeleted: false })
+      const nameExists = await findProductByNormalizedName(normalizedName)
       if (nameExists) {
         throw new ConflictError(`Product with name '${dto.name}' already exists`)
       }
@@ -473,7 +483,7 @@ export async function duplicateProduct(productId: string, creator: string): Prom
             previousStock: 0,
             newStock: totalStock,
             reason: `Initial stock from product duplication copy of ${variant.sku}`,
-            reference: `PRODUCT_DUPLICATION`,
+            reference: StockTransactionReference.PRODUCT_DUPLICATION,
             createdBy: creator,
             updatedBy: creator,
           })
@@ -558,7 +568,7 @@ export async function addVariant(
       previousStock: 0,
       newStock: availableStock,
       reason: "Initial stock setup on variant addition",
-      reference: "VARIANT_CREATION",
+      reference: StockTransactionReference.VARIANT_CREATION,
       createdBy,
       updatedBy: createdBy,
     })
@@ -580,7 +590,7 @@ export async function updateVariant(
   }
 
   const variantObjectId = new Types.ObjectId(variantId)
-  const variant = await VariantModel.findOne({ _id: variantObjectId })
+  const variant = await findVariantById(variantObjectId, "all")
   if (!variant) {
     throw new NotFoundError(`Variant with ID '${variantId}' not found`)
   }
@@ -656,7 +666,7 @@ export async function updateVariant(
       previousStock: prevTotal,
       newStock: prevTotal + diffApp,
       reason: "Form-based manual override of App stock",
-      reference: "FORM_UPDATE",
+      reference: StockTransactionReference.FORM_UPDATE,
       createdBy: updatedBy,
       updatedBy,
     })
@@ -670,7 +680,7 @@ export async function updateVariant(
       previousStock: prevTotal + diffApp,
       newStock: availableStock,
       reason: "Form-based manual override of Local stock",
-      reference: "FORM_UPDATE",
+      reference: StockTransactionReference.FORM_UPDATE,
       createdBy: updatedBy,
       updatedBy,
     })
@@ -688,7 +698,7 @@ export async function deleteVariant(variantId: string): Promise<void> {
   }
 
   const variantObjectId = new Types.ObjectId(variantId)
-  const exists = await VariantModel.findOne({ _id: variantObjectId })
+  const exists = await findVariantById(variantObjectId, "all")
   if (!exists) {
     throw new NotFoundError(`Variant with ID '${variantId}' not found`)
   }
@@ -708,8 +718,8 @@ export async function permanentlyDeleteVariant(variantId: string): Promise<void>
   }
 
   const variantObjectId = new Types.ObjectId(variantId)
-  const result = await VariantModel.deleteOne({ _id: variantObjectId })
-  if (result.deletedCount === 0) {
+  const deleted = await dbPermanentlyDeleteVariant(variantObjectId)
+  if (!deleted) {
     throw new NotFoundError(`Variant with ID '${variantId}' not found`)
   }
 }
@@ -736,7 +746,7 @@ export async function duplicateVariant(variantId: string, creator: string): Prom
       previousStock: 0,
       newStock: totalStock,
       reason: `Initial stock from duplicate clone variant`,
-      reference: `VARIANT_DUPLICATION`,
+      reference: StockTransactionReference.VARIANT_DUPLICATION,
       createdBy: creator,
       updatedBy: creator,
     })
@@ -786,13 +796,13 @@ export async function syncStockFromCsv(csvText: string, updatedBy: string): Prom
 
   const headers = rows[0].map((h) => h.toLowerCase().replace(/[\s_-]+/g, ""))
 
-  const skuIdx = headers.findIndex((h) => ["sku", "skucode", "itemcode", "code"].includes(h))
-  const appStockIdx = headers.findIndex((h) => ["appstock", "onlinestock"].includes(h))
-  const localStockIdx = headers.findIndex((h) => ["localstock", "storestock", "posstock", "stock", "quantity", "qty"].includes(h))
-  const mrpIdx = headers.findIndex((h) => ["mrp", "price", "mrpprice"].includes(h))
-  const sellingPriceIdx = headers.findIndex((h) => ["sellingprice", "rate", "apprate", "ratea"].includes(h))
-  const costPriceIdx = headers.findIndex((h) => ["costprice", "cost", "purchaseprice"].includes(h))
-  const unitIdx = headers.findIndex((h) => ["unit"].includes(h))
+  const skuIdx = headers.findIndex((h) => CSV_HEADER_ALIASES.SKU.includes(h))
+  const appStockIdx = headers.findIndex((h) => CSV_HEADER_ALIASES.APP_STOCK.includes(h))
+  const localStockIdx = headers.findIndex((h) => CSV_HEADER_ALIASES.LOCAL_STOCK.includes(h))
+  const mrpIdx = headers.findIndex((h) => CSV_HEADER_ALIASES.MRP.includes(h))
+  const sellingPriceIdx = headers.findIndex((h) => CSV_HEADER_ALIASES.SELLING_PRICE.includes(h))
+  const costPriceIdx = headers.findIndex((h) => CSV_HEADER_ALIASES.COST_PRICE.includes(h))
+  const unitIdx = headers.findIndex((h) => CSV_HEADER_ALIASES.UNIT.includes(h))
 
   if (skuIdx === -1) {
     throw new ValidationError("CSV must contain a 'SKU' column to identify variants")
@@ -821,7 +831,7 @@ export async function syncStockFromCsv(csvText: string, updatedBy: string): Prom
       continue
     }
 
-    const variant = await VariantModel.findOne({ sku: sku.toUpperCase().trim(), isDeleted: false })
+    const variant = await findVariantBySku(sku.trim())
     if (!variant) {
       unmatchedCount++
       unmatchedList.push({
@@ -856,28 +866,31 @@ export async function syncStockFromCsv(csvText: string, updatedBy: string): Prom
       availableStock,
     }
 
-    const updateData: any = {
+    const updateData: Partial<VariantDocument> = {
       inventory: inventoryUpdate,
       updatedBy,
     }
 
     if (mrpVal !== undefined && mrpVal !== "") {
       const parsed = parseFloat(mrpVal)
-      if (!isNaN(parsed) && parsed > 0) updateData.mrp = Math.round(parsed * 100)
+      if (!isNaN(parsed) && parsed > 0) updateData.mrp = Math.round(parsed * RUPEES_TO_PAISE_MULTIPLIER)
     }
     if (sellingPriceVal !== undefined && sellingPriceVal !== "") {
       const parsed = parseFloat(sellingPriceVal)
-      if (!isNaN(parsed) && parsed >= 0) updateData.sellingPrice = Math.round(parsed * 100)
+      if (!isNaN(parsed) && parsed >= 0) updateData.sellingPrice = Math.round(parsed * RUPEES_TO_PAISE_MULTIPLIER)
     }
     if (costPriceVal !== undefined && costPriceVal !== "") {
       const parsed = parseFloat(costPriceVal)
-      if (!isNaN(parsed) && parsed >= 0) updateData.costPrice = Math.round(parsed * 100)
+      if (!isNaN(parsed) && parsed >= 0) updateData.costPrice = Math.round(parsed * RUPEES_TO_PAISE_MULTIPLIER)
     }
     if (unitVal !== undefined && unitVal !== "") {
-      updateData.unit = unitVal.trim()
+      // The CSV column has never been validated against the `VariantUnit`
+      // enum — preserved as a targeted escape hatch rather than widening
+      // `updateData`'s type (and thus every other field) to `any`.
+      ;(updateData as Record<string, unknown>).unit = unitVal.trim()
     }
 
-    await VariantModel.updateOne({ _id: variant._id }, { $set: updateData })
+    await dbUpdateVariant(variant._id, updateData)
     matchedCount++
 
     const diffApp = appStock - prevApp
@@ -891,7 +904,7 @@ export async function syncStockFromCsv(csvText: string, updatedBy: string): Prom
         previousStock: prevTotal,
         newStock: prevTotal + diffApp,
         reason: "CSV Sync Stock Adjustment (App Pool)",
-        reference: "CSV_SYNC",
+        reference: StockTransactionReference.CSV_SYNC,
         createdBy: updatedBy,
         updatedBy,
       })
@@ -905,7 +918,7 @@ export async function syncStockFromCsv(csvText: string, updatedBy: string): Prom
         previousStock: prevTotal + diffApp,
         newStock: availableStock,
         reason: "CSV Sync Stock Adjustment (Local Pool)",
-        reference: "CSV_SYNC",
+        reference: StockTransactionReference.CSV_SYNC,
         createdBy: updatedBy,
         updatedBy,
       })
@@ -933,8 +946,8 @@ export async function adjustVariantStock(
     throw new NotFoundError(`Variant SKU with ID '${variantId}' not found`)
   }
 
-  const isAppPool = dto.poolAffected === "appStock"
-  const isLocalPool = dto.poolAffected === "localStock"
+  const isAppPool = dto.poolAffected === StockPool.APP_STOCK
+  const isLocalPool = dto.poolAffected === StockPool.LOCAL_STOCK
 
   let previousPoolStock = 0
   if (isAppPool) previousPoolStock = variant.inventory?.appStock ?? 0
@@ -976,7 +989,7 @@ export async function adjustVariantStock(
     previousStock: previousTotalStock,
     newStock: newTotalStock,
     reason: dto.reason || `Stock adjustment for ${dto.poolAffected}`,
-    reference: dto.reference || "MANUAL_ADJUSTMENT",
+    reference: dto.reference || StockTransactionReference.MANUAL_ADJUSTMENT,
     createdBy,
     updatedBy: createdBy,
   })
@@ -1048,7 +1061,7 @@ export async function transferVariantStock(
     previousStock: totalStock,
     newStock: totalStock,
     reason: reason || `Transferred ${qty} from ${direction === StockTransferDirection.APP_TO_LOCAL ? "App to Local" : "Local to App"}`,
-    reference: reference || "STOCK_TRANSFER",
+    reference: reference || StockTransactionReference.STOCK_TRANSFER,
     createdBy,
     updatedBy: createdBy,
   })
@@ -1115,4 +1128,54 @@ export async function permanentlyDeleteProduct(productId: string): Promise<void>
   }
 
   await permanentlyDeleteVariantsByProductId(productObjectId)
+}
+
+/**
+ * Aggregates catalog-wide counters (status breakdown, out-of-stock, and
+ * low-stock variant counts) for the admin products dashboard.
+ */
+export async function getProductsStats(): Promise<ProductsStatsDto> {
+  const [
+    totalProducts,
+    activeProducts,
+    inactiveProducts,
+    draftProducts,
+    archivedProducts,
+    outOfStock,
+    lowStock,
+  ] = await Promise.all([
+    countProductsByStatus(),
+    countProductsByStatus(ProductStatus.ACTIVE),
+    countProductsByStatus(ProductStatus.INACTIVE),
+    countProductsByStatus(ProductStatus.DRAFT),
+    countArchivedProducts(),
+    countOutOfStockVariants(),
+    countLowStockVariants(),
+  ])
+
+  return {
+    totalProducts,
+    activeProducts,
+    inactiveProducts,
+    draftProducts,
+    outOfStock,
+    lowStock,
+    archivedProducts,
+  }
+}
+
+/**
+ * Fetches a single Product and its visible variants for customer-facing
+ * surfaces — enforces the public visibility rule (must be ACTIVE and not
+ * soft-deleted) and filters out soft-deleted variants.
+ */
+export async function getPublicProductById(productId: string): Promise<ProductWithVariants> {
+  const result = await getProductById(productId)
+
+  if (result.product.status !== ProductStatus.ACTIVE || result.product.isDeleted) {
+    throw new NotFoundError("Product not found or not visible")
+  }
+
+  const visibleVariants = result.variants.filter((v) => !v.isDeleted)
+  return { product: result.product, variants: visibleVariants }
 }

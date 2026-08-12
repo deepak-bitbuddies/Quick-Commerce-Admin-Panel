@@ -1,6 +1,24 @@
-import { Schema, model, type InferSchemaType, type Types } from "mongoose"
+import { Schema, model, type Types } from "mongoose"
 
-const productReviewSchema = new Schema(
+import { ProductReviewStatus } from "./enums.js"
+
+export interface ProductReviewDocument {
+  _id: Types.ObjectId
+  productId: Types.ObjectId
+  customerName: string
+  rating: number
+  reviewText: string
+  reviewImages: string[]
+  adminReply: string
+  isVerifiedPurchase: boolean
+  status: ProductReviewStatus
+  createdBy: string
+  updatedBy: string
+  createdAt: Date
+  updatedAt: Date
+}
+
+const productReviewSchema = new Schema<ProductReviewDocument>(
   {
     productId: {
       type: Schema.Types.ObjectId,
@@ -41,8 +59,8 @@ const productReviewSchema = new Schema(
     },
     status: {
       type: String,
-      enum: ["pending", "approved", "rejected"],
-      default: "approved",
+      enum: Object.values(ProductReviewStatus),
+      default: ProductReviewStatus.APPROVED,
       index: true,
     },
     createdBy: {
@@ -60,5 +78,4 @@ const productReviewSchema = new Schema(
   },
 )
 
-export type ProductReviewDocument = InferSchemaType<typeof productReviewSchema> & { _id: Types.ObjectId }
-export const ProductReviewModel = model("ProductReview", productReviewSchema)
+export const ProductReviewModel = model<ProductReviewDocument>("ProductReview", productReviewSchema)

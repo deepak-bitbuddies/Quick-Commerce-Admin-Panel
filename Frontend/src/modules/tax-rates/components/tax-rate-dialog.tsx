@@ -3,7 +3,6 @@
 import { useEffect } from "react"
 import { useForm, Controller } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
-import { z } from "zod"
 import { toast } from "sonner"
 import { CircleNotchIcon } from "@phosphor-icons/react"
 
@@ -12,19 +11,24 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { useCreateTaxRateMutation, useUpdateTaxRateMutation } from "../hooks/use-tax-rates"
+import {
+  taxRateFormSchema,
+  type TaxRateFormInput,
+  type TaxRateFormOutput,
+} from "../schema/tax-rate-schema"
 import type { TaxRate } from "../types/tax-rate"
 import type { ApiErrorPayload } from "@/lib/axios"
 
-const taxRateFormSchema = z.object({
-  name: z.string().min(1, "Name is required"),
-  sgst: z.coerce.number().nonnegative("SGST must be 0 or positive").max(100, "SGST cannot exceed 100"),
-  cgst: z.coerce.number().nonnegative("CGST must be 0 or positive").max(100, "CGST cannot exceed 100"),
-  igst: z.coerce.number().nonnegative("IGST must be 0 or positive").max(100, "IGST cannot exceed 100"),
-  cess: z.coerce.number().nonnegative("Cess must be 0 or positive").max(100, "Cess cannot exceed 100").default(0),
-  description: z.string().optional(),
-})
-
-type TaxRateFormValues = z.infer<typeof taxRateFormSchema>
+function defaultValuesFor(taxRate?: TaxRate | null): TaxRateFormInput {
+  return {
+    name: taxRate?.name ?? "",
+    sgst: taxRate ? String(taxRate.sgst) : "0",
+    cgst: taxRate ? String(taxRate.cgst) : "0",
+    igst: taxRate ? String(taxRate.igst) : "0",
+    cess: taxRate ? String(taxRate.cess) : "0",
+    description: taxRate?.description ?? "",
+  }
+}
 
 interface TaxRateDialogProps {
   open: boolean
@@ -41,43 +45,21 @@ export function TaxRateDialog({ open, onOpenChange, taxRate }: TaxRateDialogProp
     control,
     handleSubmit,
     reset,
-    formState: { isSubmitting, errors },
-  } = useForm<TaxRateFormValues>({
-    resolver: zodResolver(taxRateFormSchema) as any,
-    defaultValues: {
-      name: "",
-      sgst: 0,
-      cgst: 0,
-      igst: 0,
-      cess: 0,
-      description: "",
-    },
+    formState: { isSubmitting },
+  } = useForm<TaxRateFormInput, unknown, TaxRateFormOutput>({
+    resolver: zodResolver(taxRateFormSchema),
+    defaultValues: defaultValuesFor(taxRate),
   })
 
   // Sync data when editing
   useEffect(() => {
     if (open) {
-      if (taxRate) {
-        reset({
-          name: taxRate.name,
-          sgst: taxRate.sgst,
-          cgst: taxRate.cgst,
-          igst: taxRate.igst,
-          cess: taxRate.cess,
-          description: taxRate.description || "",
-        })
-      } else {
-        reset({
-          name: "",
-          sgst: 0,
-          cgst: 0,
-          igst: 0,
-          cess: 0,
-          description: "",
-        })
-      }
+      reset(defaultValuesFor(taxRate))
     }
-  }, [open, taxRate, reset])
+    // Only re-sync when the dialog opens (or the target tax rate changes
+    // while open).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, taxRate?.id])
 
   const onSubmit = handleSubmit((values) => {
     if (isEdit && taxRate) {

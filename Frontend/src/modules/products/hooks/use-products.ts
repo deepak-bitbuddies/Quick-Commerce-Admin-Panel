@@ -41,6 +41,11 @@ import {
 } from "../api/products-api"
 import { productsQueryKeys, badgesQueryKeys } from "../constants/query-keys"
 import type { StockTransferDirection } from "../enums/stock-transfer-direction"
+import type { StockPool } from "../enums/stock-pool"
+import type { StockTransactionType } from "../enums/stock-transaction-type"
+import type { ProductFaqStatus } from "../enums/faq-status"
+import type { ProductReviewStatus } from "../enums/review-status"
+import type { BadgeStatus } from "../enums/badge-status"
 import type {
   Product,
   ProductListParams,
@@ -75,7 +80,7 @@ export function useProductQuery(productId: string) {
 
 export function useProductStatsQuery() {
   return useQuery<ProductStats, ApiErrorPayload>({
-    queryKey: ["products", "stats"],
+    queryKey: productsQueryKeys.stats(),
     queryFn: () => getProductStats(),
   })
 }
@@ -128,7 +133,7 @@ export function useRestoreProductMutation() {
     mutationFn: (productId: string) => restoreProduct(productId),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: productsQueryKeys.lists() })
-      queryClient.invalidateQueries({ queryKey: ["products", "stats"] })
+      queryClient.invalidateQueries({ queryKey: productsQueryKeys.stats() })
     },
   })
 }
@@ -140,7 +145,7 @@ export function usePermanentlyDeleteProductMutation() {
     mutationFn: (productId: string) => permanentlyDeleteProduct(productId),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: productsQueryKeys.lists() })
-      queryClient.invalidateQueries({ queryKey: ["products", "stats"] })
+      queryClient.invalidateQueries({ queryKey: productsQueryKeys.stats() })
     },
   })
 }
@@ -228,8 +233,8 @@ export function useSyncStockMutation() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: productsQueryKeys.lists() })
       queryClient.invalidateQueries({ queryKey: productsQueryKeys.details() })
-      queryClient.invalidateQueries({ queryKey: [...productsQueryKeys.all, "variant-detail"] })
-      queryClient.invalidateQueries({ queryKey: [...productsQueryKeys.all, "history"] })
+      queryClient.invalidateQueries({ queryKey: productsQueryKeys.variantDetails() })
+      queryClient.invalidateQueries({ queryKey: productsQueryKeys.histories() })
     },
   })
 }
@@ -248,16 +253,16 @@ export function useAdjustStockMutation() {
     }: {
       variantId: string
       qtyChanged: number
-      type: string
-      poolAffected: "appStock" | "localStock"
+      type: StockTransactionType
+      poolAffected: StockPool
       reason?: string
       reference?: string
     }) => adjustVariantStock(variantId, { qtyChanged, type, poolAffected, reason, reference }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: productsQueryKeys.lists() })
       queryClient.invalidateQueries({ queryKey: productsQueryKeys.details() })
-      queryClient.invalidateQueries({ queryKey: [...productsQueryKeys.all, "variant-detail"] })
-      queryClient.invalidateQueries({ queryKey: [...productsQueryKeys.all, "history"] })
+      queryClient.invalidateQueries({ queryKey: productsQueryKeys.variantDetails() })
+      queryClient.invalidateQueries({ queryKey: productsQueryKeys.histories() })
     },
   })
 }
@@ -282,15 +287,15 @@ export function useTransferStockMutation() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: productsQueryKeys.lists() })
       queryClient.invalidateQueries({ queryKey: productsQueryKeys.details() })
-      queryClient.invalidateQueries({ queryKey: [...productsQueryKeys.all, "variant-detail"] })
-      queryClient.invalidateQueries({ queryKey: [...productsQueryKeys.all, "history"] })
+      queryClient.invalidateQueries({ queryKey: productsQueryKeys.variantDetails() })
+      queryClient.invalidateQueries({ queryKey: productsQueryKeys.histories() })
     },
   })
 }
 
 export function useStockHistoryQuery(variantId: string) {
   return useQuery<StockTransaction[], ApiErrorPayload>({
-    queryKey: [...productsQueryKeys.all, "history", variantId],
+    queryKey: productsQueryKeys.history(variantId),
     queryFn: () => getStockHistory(variantId),
     enabled: !!variantId,
   })
@@ -298,7 +303,7 @@ export function useStockHistoryQuery(variantId: string) {
 
 export function useVariantDetailQuery(variantId: string) {
   return useQuery<{ variant: ProductVariant; product: Product }, ApiErrorPayload>({
-    queryKey: [...productsQueryKeys.all, "variant-detail", variantId],
+    queryKey: productsQueryKeys.variantDetail(variantId),
     queryFn: () => getVariantDetail(variantId),
     enabled: !!variantId,
   })
@@ -307,14 +312,14 @@ export function useVariantDetailQuery(variantId: string) {
 // Product FAQs Queries and Mutations
 export function useAllProductFaqsQuery() {
   return useQuery<ProductFaq[], ApiErrorPayload>({
-    queryKey: [...productsQueryKeys.all, "faqs-all"],
+    queryKey: productsQueryKeys.faqsAll(),
     queryFn: () => getAllFaqs(),
   })
 }
 
 export function useProductFaqsQuery(productId: string) {
   return useQuery<ProductFaq[], ApiErrorPayload>({
-    queryKey: [...productsQueryKeys.all, "faqs", productId],
+    queryKey: productsQueryKeys.faqs(productId),
     queryFn: () => getProductFaqs(productId),
     enabled: !!productId,
   })
@@ -328,11 +333,11 @@ export function useCreateFaqMutation() {
       input,
     }: {
       productId: string
-      input: { question: string; answer: string; sortOrder?: number; status?: "active" | "inactive" }
+      input: { question: string; answer: string; sortOrder?: number; status?: ProductFaqStatus }
     }) => createProductFaq(productId, input),
     onSuccess: (_, variables) => {
-      queryClient.invalidateQueries({ queryKey: [...productsQueryKeys.all, "faqs", variables.productId] })
-      queryClient.invalidateQueries({ queryKey: [...productsQueryKeys.all, "faqs-all"] })
+      queryClient.invalidateQueries({ queryKey: productsQueryKeys.faqs(variables.productId) })
+      queryClient.invalidateQueries({ queryKey: productsQueryKeys.faqsAll() })
     },
   })
 }
@@ -347,11 +352,11 @@ export function useUpdateFaqMutation() {
     }: {
       faqId: string
       productId: string
-      input: { question?: string; answer?: string; sortOrder?: number; status?: "active" | "inactive" }
+      input: { question?: string; answer?: string; sortOrder?: number; status?: ProductFaqStatus }
     }) => updateProductFaq(faqId, input),
     onSuccess: (_, variables) => {
-      queryClient.invalidateQueries({ queryKey: [...productsQueryKeys.all, "faqs", variables.productId] })
-      queryClient.invalidateQueries({ queryKey: [...productsQueryKeys.all, "faqs-all"] })
+      queryClient.invalidateQueries({ queryKey: productsQueryKeys.faqs(variables.productId) })
+      queryClient.invalidateQueries({ queryKey: productsQueryKeys.faqsAll() })
     },
   })
 }
@@ -362,8 +367,8 @@ export function useDeleteFaqMutation() {
     mutationFn: ({ faqId, productId }: { faqId: string; productId: string }) =>
       deleteProductFaq(faqId),
     onSuccess: (_, variables) => {
-      queryClient.invalidateQueries({ queryKey: [...productsQueryKeys.all, "faqs", variables.productId] })
-      queryClient.invalidateQueries({ queryKey: [...productsQueryKeys.all, "faqs-all"] })
+      queryClient.invalidateQueries({ queryKey: productsQueryKeys.faqs(variables.productId) })
+      queryClient.invalidateQueries({ queryKey: productsQueryKeys.faqsAll() })
     },
   })
 }
@@ -371,14 +376,14 @@ export function useDeleteFaqMutation() {
 // Product Reviews Queries and Mutations
 export function useAllProductReviewsQuery() {
   return useQuery<ProductReview[], ApiErrorPayload>({
-    queryKey: [...productsQueryKeys.all, "reviews-all"],
+    queryKey: productsQueryKeys.reviewsAll(),
     queryFn: () => getAllReviews(),
   })
 }
 
 export function useProductReviewsQuery(productId: string) {
   return useQuery<ProductReview[], ApiErrorPayload>({
-    queryKey: [...productsQueryKeys.all, "reviews", productId],
+    queryKey: productsQueryKeys.reviews(productId),
     queryFn: () => getProductReviews(productId),
     enabled: !!productId,
   })
@@ -392,11 +397,11 @@ export function useCreateReviewMutation() {
       input,
     }: {
       productId: string
-      input: { customerName: string; rating: number; reviewText?: string; status?: "pending" | "approved" | "rejected" }
+      input: { customerName: string; rating: number; reviewText?: string; status?: ProductReviewStatus }
     }) => createProductReview(productId, input),
     onSuccess: (_, variables) => {
-      queryClient.invalidateQueries({ queryKey: [...productsQueryKeys.all, "reviews", variables.productId] })
-      queryClient.invalidateQueries({ queryKey: [...productsQueryKeys.all, "reviews-all"] })
+      queryClient.invalidateQueries({ queryKey: productsQueryKeys.reviews(variables.productId) })
+      queryClient.invalidateQueries({ queryKey: productsQueryKeys.reviewsAll() })
     },
   })
 }
@@ -411,11 +416,11 @@ export function useUpdateReviewMutation() {
     }: {
       reviewId: string
       productId: string
-      input: { customerName?: string; rating?: number; reviewText?: string; status?: "pending" | "approved" | "rejected" }
+      input: { customerName?: string; rating?: number; reviewText?: string; status?: ProductReviewStatus }
     }) => updateProductReview(reviewId, input),
     onSuccess: (_, variables) => {
-      queryClient.invalidateQueries({ queryKey: [...productsQueryKeys.all, "reviews", variables.productId] })
-      queryClient.invalidateQueries({ queryKey: [...productsQueryKeys.all, "reviews-all"] })
+      queryClient.invalidateQueries({ queryKey: productsQueryKeys.reviews(variables.productId) })
+      queryClient.invalidateQueries({ queryKey: productsQueryKeys.reviewsAll() })
     },
   })
 }
@@ -426,8 +431,8 @@ export function useDeleteReviewMutation() {
     mutationFn: ({ reviewId, productId }: { reviewId: string; productId: string }) =>
       deleteProductReview(reviewId),
     onSuccess: (_, variables) => {
-      queryClient.invalidateQueries({ queryKey: [...productsQueryKeys.all, "reviews", variables.productId] })
-      queryClient.invalidateQueries({ queryKey: [...productsQueryKeys.all, "reviews-all"] })
+      queryClient.invalidateQueries({ queryKey: productsQueryKeys.reviews(variables.productId) })
+      queryClient.invalidateQueries({ queryKey: productsQueryKeys.reviewsAll() })
     },
   })
 }
@@ -435,7 +440,7 @@ export function useDeleteReviewMutation() {
 // Product Badges Hooks
 export function useBadgesQuery(params?: {
   search?: string
-  status?: "active" | "inactive"
+  status?: BadgeStatus
   page?: number
   pageSize?: number
 }) {
@@ -464,7 +469,7 @@ export function useUpdateBadgeMutation() {
       input,
     }: {
       badgeId: string
-      input: { name?: string; color?: string; textColor?: string; status?: "active" | "inactive" }
+      input: { name?: string; color?: string; textColor?: string; status?: BadgeStatus }
     }) => updateBadge(badgeId, input),
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: badgesQueryKeys.lists() })
@@ -491,7 +496,7 @@ export function useSetBadgeStatusMutation() {
       status,
     }: {
       badgeId: string
-      status: "active" | "inactive"
+      status: BadgeStatus
     }) => setBadgeStatus(badgeId, status),
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: badgesQueryKeys.lists() })

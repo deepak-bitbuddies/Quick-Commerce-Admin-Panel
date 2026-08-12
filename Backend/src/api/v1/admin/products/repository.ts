@@ -55,6 +55,15 @@ export async function findProductBySlug(slug: string): Promise<ProductDocument |
 }
 
 /**
+ * Finds a non-deleted Product by its normalized (lowercased) name — used by
+ * the service layer to enforce name uniqueness on create/update.
+ */
+export async function findProductByNormalizedName(normalizedName: string): Promise<ProductDocument | null> {
+  const doc = await ProductModel.findOne({ normalizedName, isDeleted: false })
+  return doc ? (doc.toObject() as ProductDocument) : null
+}
+
+/**
  * Lists products based on filters, tag search, and pagination.
  * Supports searching Product Name, Variant Name, SKU, and Tags.
  */
@@ -209,10 +218,21 @@ export async function createVariant(data: Partial<VariantDocument>): Promise<Var
 }
 
 /**
- * Finds a Variant by ID.
+ * Finds a Variant by ID. Defaults to only matching non-deleted variants,
+ * mirroring `findVariantsByProductId`'s `includeDeleted` param — pass
+ * `"all"` when the caller legitimately needs a variant regardless of its
+ * soft-delete state (e.g. re-fetching before an update or a hard delete).
  */
-export async function findVariantById(id: string | Types.ObjectId): Promise<VariantDocument | null> {
-  const doc = await VariantModel.findOne({ _id: id, isDeleted: false })
+export async function findVariantById(
+  id: string | Types.ObjectId,
+  includeDeleted: boolean | "all" = false,
+): Promise<VariantDocument | null> {
+  const query: Record<string, any> = { _id: id }
+  if (includeDeleted !== "all") {
+    query.isDeleted = includeDeleted
+  }
+
+  const doc = await VariantModel.findOne(query)
   return doc ? (doc.toObject() as VariantDocument) : null
 }
 
@@ -225,6 +245,15 @@ export async function findVariantBySku(sku: string): Promise<VariantDocument | n
 }
 
 /**
+ * Checks whether any Variant (deleted or not) already has this SKU — SKUs
+ * are globally unique at the schema level regardless of soft-delete state.
+ */
+export async function variantSkuExists(sku: string): Promise<boolean> {
+  const exists = await VariantModel.exists({ sku })
+  return exists !== null
+}
+
+/**
  * Lists all variants belonging to a Product ID.
  */
 export async function findVariantsByProductId(
@@ -233,6 +262,30 @@ export async function findVariantsByProductId(
 ): Promise<VariantDocument[]> {
   const query: Record<string, any> = {
     productId: new Types.ObjectId(productId),
+  }
+
+  if (includeDeleted !== "all") {
+    query.isDeleted = includeDeleted
+  }
+
+  const docs = await VariantModel.find(query)
+    .sort({ sortOrder: 1, mrp: 1 })
+    .lean()
+    .exec()
+  return docs as VariantDocument[]
+}
+
+/**
+ * Lists all variants belonging to any of a set of Product IDs — the
+ * bulk counterpart of `findVariantsByProductId`, used when listing
+ * multiple products at once.
+ */
+export async function findVariantsByProductIds(
+  productIds: Array<string | Types.ObjectId>,
+  includeDeleted: boolean | "all" = false,
+): Promise<VariantDocument[]> {
+  const query: Record<string, any> = {
+    productId: { $in: productIds.map((id) => new Types.ObjectId(id)) },
   }
 
   if (includeDeleted !== "all") {
@@ -379,4 +432,55 @@ export async function permanentlyDeleteProduct(id: string | Types.ObjectId): Pro
 export async function permanentlyDeleteVariantsByProductId(productId: string | Types.ObjectId): Promise<number> {
   const result = await VariantModel.deleteMany({ productId: new Types.ObjectId(productId) })
   return result.deletedCount
+}
+
+/**
+ * Permanently deletes a single Variant by ID.
+ */
+export async function permanentlyDeleteVariant(id: string | Types.ObjectId): Promise<boolean> {
+  const result = await VariantModel.deleteOne({ _id: id })
+  return result.deletedCount > 0
+}
+
+/**
+ * Counts Products by status (all statuses when omitted) within a given
+ * soft-delete scope — backs the `/products/stats` endpoint.
+ */
+export async function countProductsByStatus(
+  status?: ProductStatus,
+  isDeleted = false,
+): Promise<number> {
+  const filter: Record<string, unknown> = { isDeleted }
+  if (status) {
+    filter.status = status
+  }
+  return ProductModel.countDocuments(filter)
+}
+
+/**
+ * Counts archived (soft-deleted) Products.
+ */
+export async function countArchivedProducts(): Promise<number> {
+  return ProductModel.countDocuments({ isDeleted: true })
+}
+
+/**
+ * Counts non-deleted Variants that are fully out of stock.
+ */
+export async function countOutOfStockVariants(): Promise<number> {
+  return VariantModel.countDocuments({
+    "inventory.availableStock": 0,
+    isDeleted: false,
+  })
+}
+
+/**
+ * Counts non-deleted Variants at or below their configured reorder
+ * threshold (min stock).
+ */
+export async function countLowStockVariants(): Promise<number> {
+  return VariantModel.countDocuments({
+    $expr: { $lte: ["$inventory.availableStock", "$inventory.minStock"] },
+    isDeleted: false,
+  })
 }

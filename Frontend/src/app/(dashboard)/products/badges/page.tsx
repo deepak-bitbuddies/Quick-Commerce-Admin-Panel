@@ -1,4 +1,4 @@
-import { BadgesPage } from "@/modules/products/pages/badges-page"
+import { BadgesPage } from "@/modules/products"
 
 export default function BadgesRoute() {
   return <BadgesPage />

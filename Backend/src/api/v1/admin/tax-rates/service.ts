@@ -1,19 +1,31 @@
-import { Types } from "mongoose"
-
-import { TaxRateModel, type TaxRateDocument } from "./model.js"
+import {
+  createTaxRate,
+  findTaxRateById,
+  findTaxRateByNormalizedName,
+  listTaxRates,
+  updateTaxRate,
+  setTaxRateStatus,
+  deleteTaxRate,
+  restoreTaxRate,
+  bulkDeleteTaxRates,
+  bulkStatusUpdateTaxRates,
+  type ListTaxRatesOptions,
+} from "./repository.js"
+import type { TaxRateDocument } from "./model.js"
 import { NotFoundError, ConflictError } from "../../../../shared/errors/index.js"
+import type { CreateTaxRateDto, UpdateTaxRateDto } from "./dto.js"
 
-export async function createTaxRate(
-  input: { name: string; sgst: number; cgst: number; igst: number; cess?: number; description?: string },
+export async function createTaxRateRecord(
+  input: CreateTaxRateDto,
   creator?: string,
 ): Promise<TaxRateDocument> {
   const normalizedName = input.name.toLowerCase().trim()
-  const existing = await TaxRateModel.findOne({ normalizedName, isDeleted: false })
+  const existing = await findTaxRateByNormalizedName(normalizedName)
   if (existing) {
     throw new ConflictError("A tax rate with this name already exists")
   }
 
-  const taxRate = new TaxRateModel({
+  return createTaxRate({
     name: input.name.trim(),
     normalizedName,
     sgst: input.sgst,
@@ -22,100 +34,101 @@ export async function createTaxRate(
     cess: input.cess ?? 0,
     description: input.description,
     createdBy: creator,
-    updatedBy: creator,
   })
-
-  return (await taxRate.save()) as any
 }
 
-export async function listTaxRates(options: {
-  search?: string
-  page?: number
-  pageSize?: number
-}): Promise<{ nodes: TaxRateDocument[]; total: number }> {
-  const page = options.page ?? 1
-  const pageSize = options.pageSize ?? 10
-  const skip = (page - 1) * pageSize
-
-  const query: any = { isDeleted: false }
-  if (options.search) {
-    const escaped = options.search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
-    query.name = { $regex: escaped, $options: "i" }
-  }
-
-  const [nodes, total] = await Promise.all([
-    TaxRateModel.find(query).sort({ createdAt: -1 }).skip(skip).limit(pageSize).exec(),
-    TaxRateModel.countDocuments(query).exec(),
-  ])
-
-  return { nodes: nodes as any[], total }
+export async function getTaxRates(
+  options: ListTaxRatesOptions,
+): Promise<{ taxRates: TaxRateDocument[]; total: number }> {
+  return listTaxRates(options)
 }
 
-export async function getTaxRateById(id: string): Promise<TaxRateDocument> {
-  if (!Types.ObjectId.isValid(id)) {
-    throw new NotFoundError("Invalid tax rate ID format")
-  }
-  const taxRate = await TaxRateModel.findOne({ _id: new Types.ObjectId(id), isDeleted: false })
+export async function getTaxRateById(taxRateId: string): Promise<TaxRateDocument> {
+  const taxRate = await findTaxRateById(taxRateId)
   if (!taxRate) {
     throw new NotFoundError("Tax rate not found")
   }
-  return taxRate as any
+  return taxRate
 }
 
-export async function updateTaxRate(
-  id: string,
-  input: { name?: string; sgst?: number; cgst?: number; igst?: number; cess?: number; description?: string | null },
+export async function updateTaxRateRecord(
+  taxRateId: string,
+  input: UpdateTaxRateDto,
   updater?: string,
 ): Promise<TaxRateDocument> {
-  const taxRate = await getTaxRateById(id)
+  const taxRate = await getTaxRateById(taxRateId)
 
-  const updateData: any = { updatedBy: updater }
-
-  if (input.name !== undefined) {
-    const normalizedName = input.name.toLowerCase().trim()
-    const existing = await TaxRateModel.findOne({
-      normalizedName,
-      isDeleted: false,
-      _id: { $ne: taxRate._id },
-    })
-    if (existing) {
+  let normalizedName: string | undefined
+  if (input.name) {
+    normalizedName = input.name.toLowerCase().trim()
+    const existing = await findTaxRateByNormalizedName(normalizedName)
+    if (existing && String(existing._id) !== String(taxRate._id)) {
       throw new ConflictError("A tax rate with this name already exists")
     }
-    updateData.name = input.name.trim()
-    updateData.normalizedName = normalizedName
   }
 
-  if (input.sgst !== undefined) updateData.sgst = input.sgst
-  if (input.cgst !== undefined) updateData.cgst = input.cgst
-  if (input.igst !== undefined) updateData.igst = input.igst
-  if (input.cess !== undefined) updateData.cess = input.cess
-  if (input.description !== undefined) {
-    updateData.description = input.description === null ? null : input.description.trim()
-  }
-
-  const updated = await TaxRateModel.findOneAndUpdate(
-    { _id: taxRate._id, isDeleted: false },
-    { $set: updateData },
-    { new: true },
-  ).exec()
-
+  const updated = await updateTaxRate(taxRateId, {
+    name: input.name?.trim(),
+    normalizedName,
+    sgst: input.sgst,
+    cgst: input.cgst,
+    igst: input.igst,
+    cess: input.cess,
+    description:
+      input.description === null ? null : input.description?.trim(),
+    updatedBy: updater,
+  })
   if (!updated) {
     throw new NotFoundError("Tax rate not found")
   }
-  return updated as any
+  return updated
 }
 
-export async function deleteTaxRate(id: string, deleter?: string): Promise<void> {
-  const taxRate = await getTaxRateById(id)
+export async function updateTaxRateActiveStatus(
+  taxRateId: string,
+  status: string,
+  updatedBy?: string,
+): Promise<TaxRateDocument> {
+  const taxRate = await setTaxRateStatus(taxRateId, status, updatedBy)
+  if (!taxRate) {
+    throw new NotFoundError("Tax rate not found")
+  }
+  return taxRate
+}
 
-  await TaxRateModel.updateOne(
-    { _id: taxRate._id },
-    {
-      $set: {
-        isDeleted: true,
-        deletedAt: new Date(),
-        deletedBy: deleter,
-      },
-    },
-  ).exec()
+export async function deleteTaxRateRecord(
+  taxRateId: string,
+  deleter?: string,
+): Promise<void> {
+  await getTaxRateById(taxRateId) // Will throw NotFoundError if not found
+  const deleted = await deleteTaxRate(taxRateId, deleter)
+  if (!deleted) {
+    throw new NotFoundError("Tax rate not found")
+  }
+}
+
+export async function restoreTaxRateRecord(
+  taxRateId: string,
+  updater: string,
+): Promise<TaxRateDocument> {
+  const taxRate = await restoreTaxRate(taxRateId, updater)
+  if (!taxRate) {
+    throw new NotFoundError("Tax rate not found")
+  }
+  return taxRate
+}
+
+export async function executeBulkDeleteTaxRates(
+  ids: string[],
+  deletedBy: string,
+): Promise<void> {
+  await bulkDeleteTaxRates(ids, deletedBy)
+}
+
+export async function executeBulkStatusUpdateTaxRates(
+  ids: string[],
+  status: string,
+  updatedBy: string,
+): Promise<void> {
+  await bulkStatusUpdateTaxRates(ids, status, updatedBy)
 }

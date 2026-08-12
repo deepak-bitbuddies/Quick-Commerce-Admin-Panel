@@ -23,6 +23,7 @@ import {
   useSetBadgeStatusMutation,
 } from "../hooks/use-products"
 import type { ProductBadge } from "../types/product"
+import { BadgeStatus } from "../enums/badge-status"
 import type { ApiErrorPayload } from "@/lib/axios"
 
 export function BadgesPage() {
@@ -76,7 +77,7 @@ export function BadgesPage() {
   }
 
   const handleToggleBadgeStatus = (badge: ProductBadge) => {
-    const nextStatus = badge.status === "active" ? "inactive" : "active"
+    const nextStatus = badge.status === BadgeStatus.ACTIVE ? BadgeStatus.INACTIVE : BadgeStatus.ACTIVE
     setStatusMutation.mutate(
       {
         badgeId: badge.id,
@@ -124,7 +125,7 @@ export function BadgesPage() {
     {
       header: "Status",
       accessor: (b) => {
-        const isActive = b.status === "active"
+        const isActive = b.status === BadgeStatus.ACTIVE
         return (
           <div className="flex items-center gap-2">
             <Switch

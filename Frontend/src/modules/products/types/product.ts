@@ -1,6 +1,13 @@
-export type ProductStatus = "draft" | "active" | "inactive" | "archived" | "out_of_stock"
+import type { ProductStatus } from "../enums/product-status"
+import type { VariantStatus } from "../enums/variant-status"
+import type { ProductType } from "../enums/product-type"
+import type { FoodType } from "../enums/food-type"
+import type { BadgeStatus } from "../enums/badge-status"
+import type { ProductFaqStatus } from "../enums/faq-status"
+import type { ProductReviewStatus } from "../enums/review-status"
+import type { StockTransactionType } from "../enums/stock-transaction-type"
+
 export type ProductAvailability = "in_stock" | "out_of_stock" | "incoming" | "discontinued"
-export type VariantStatus = "active" | "inactive"
 
 export interface VariantInventory {
   availableStock: number
@@ -45,7 +52,7 @@ export interface ProductSeo {
 
 export interface Product {
   id: string
-  productType: "simple" | "variable"
+  productType: ProductType
   name: string
   description?: string
   categoryId: string
@@ -67,7 +74,7 @@ export interface Product {
   updatedBy: string
   isDeleted?: boolean
   fssaiLicenseNo?: string
-  foodType?: "veg" | "non_veg" | "egg" | "n_a"
+  foodType?: FoodType
   isReturnable?: boolean
   isCancelable?: boolean
   isCodAllowed?: boolean
@@ -99,7 +106,7 @@ export interface CreateVariantInput {
 }
 
 export interface CreateProductInput {
-  productType: "simple" | "variable"
+  productType: ProductType
   name: string
   description?: string
   categoryId: string
@@ -116,7 +123,7 @@ export interface CreateProductInput {
   status?: ProductStatus
   variants?: CreateVariantInput[]
   fssaiLicenseNo?: string
-  foodType?: "veg" | "non_veg" | "egg" | "n_a"
+  foodType?: FoodType
   isReturnable?: boolean
   isCancelable?: boolean
   isCodAllowed?: boolean
@@ -138,7 +145,7 @@ export interface UpdateProductInput {
   availability?: ProductAvailability
   status?: ProductStatus
   fssaiLicenseNo?: string | null
-  foodType?: "veg" | "non_veg" | "egg" | "n_a"
+  foodType?: FoodType
   isReturnable?: boolean
   isCancelable?: boolean
   isCodAllowed?: boolean
@@ -203,7 +210,7 @@ export interface StockSyncResult {
 export interface StockTransaction {
   id: string
   variantId: string
-  type: string
+  type: StockTransactionType
   qtyChanged: number
   previousStock: number
   newStock: number
@@ -221,7 +228,7 @@ export interface ProductFaq {
   question: string
   answer: string
   sortOrder: number
-  status: "active" | "inactive"
+  status: ProductFaqStatus
   createdAt: string
 }
 
@@ -234,7 +241,7 @@ export interface ProductReview {
   reviewImages: string[]
   adminReply: string
   isVerifiedPurchase: boolean
-  status: "pending" | "approved" | "rejected"
+  status: ProductReviewStatus
   createdAt: string
 }
 
@@ -253,6 +260,6 @@ export interface ProductBadge {
   name: string
   color: string
   textColor: string
-  status: "active" | "inactive" | "deleted"
+  status: BadgeStatus
   createdAt: string
 }
