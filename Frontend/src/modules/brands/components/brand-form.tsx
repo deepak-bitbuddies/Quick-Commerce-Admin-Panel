@@ -51,6 +51,8 @@ interface BrandFormDialogProps {
   onOpenChange: (open: boolean) => void
   /** Present -> edit mode, pre-filled from the row's already-fetched data. Absent -> create mode. */
   brand?: Brand
+  /** Optional callback fired when a brand is created or updated successfully */
+  onSuccess?: (brand: Brand) => void
 }
 
 function defaultValuesFor(brand?: Brand): BrandFormInput {
@@ -65,6 +67,7 @@ export function BrandFormDialog({
   open,
   onOpenChange,
   brand,
+  onSuccess,
 }: BrandFormDialogProps) {
   const t = useTranslations("Brands")
   const isEditMode = Boolean(brand)
@@ -114,6 +117,7 @@ export function BrandFormDialog({
                 name: updatedBrand.name,
               }),
             })
+            onSuccess?.(updatedBrand)
             onOpenChange(false)
           },
           onError: (error: ApiErrorPayload) => {
@@ -131,6 +135,7 @@ export function BrandFormDialog({
             name: createdBrand.name,
           }),
         })
+        onSuccess?.(createdBrand)
         onOpenChange(false)
       },
       onError: (error: ApiErrorPayload) => {

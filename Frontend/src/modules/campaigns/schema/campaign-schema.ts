@@ -1,0 +1,73 @@
+import { z } from "zod"
+import {
+  CampaignStatus,
+  CampaignType,
+  ApplicabilityType,
+  DiscountType,
+  RecurrenceType,
+} from "../enums/campaign"
+
+export const campaignFormSchema = z.object({
+  name: z.string().min(2, "Campaign name must be at least 2 characters"),
+  type: z.string().min(1, "Campaign type is required"),
+  shortDescription: z.string().optional(),
+  fullDescription: z.string().optional(),
+  adminNotes: z.string().optional(),
+  status: z.nativeEnum(CampaignStatus).default(CampaignStatus.DRAFT),
+  startAt: z.string().min(1, "Start date and time is required"),
+  endAt: z.string().min(1, "End date and time is required"),
+  timezone: z.string().default("Asia/Kolkata"),
+  recurrence: z.object({
+    type: z.nativeEnum(RecurrenceType).default(RecurrenceType.NONE),
+    daysOfWeek: z.array(z.number()).optional(),
+  }),
+  priority: z.number().min(0, "Priority must be at least 0"),
+  offerIds: z.array(z.string()).default([]),
+  applicability: z.object({
+    type: z.nativeEnum(ApplicabilityType),
+    categoryIds: z.array(z.string()).default([]),
+    productIds: z.array(z.string()).default([]),
+  }),
+  discountConfig: z.object({
+    discountType: z.nativeEnum(DiscountType),
+    discountPercentage: z.number().min(0).max(100).optional(),
+    flatDiscountAmount: z.number().min(0).optional(),
+    minOrderAmount: z.number().min(0).optional(),
+    maxDiscountAmount: z.number().min(0).optional(),
+    minQuantity: z.number().min(1).optional(),
+    maxQuantity: z.number().min(1).optional(),
+    buyQuantity: z.number().min(1).optional(),
+    getQuantity: z.number().min(1).optional(),
+    freeProductId: z.string().optional(),
+    usageLimitTotal: z.number().min(1).optional(),
+    usageLimitPerCustomer: z.number().min(1).optional(),
+    couponCode: z.string().optional(),
+    couponRequired: z.boolean().default(false),
+  }),
+  content: z.object({
+    headline: z.string().min(1, "Headline is required"),
+    subtitle: z.string().optional(),
+    description: z.string().optional(),
+    ctaText: z.string().default("Shop Now"),
+    ctaUrl: z.string().default("/products"),
+    promoBadge: z.string().optional(),
+    promoLabel: z.string().optional(),
+    desktopBanner: z.string().optional(),
+    mobileBanner: z.string().optional(),
+    backgroundImage: z.string().optional(),
+    campaignIcon: z.string().optional(),
+  }),
+  theme: z.object({
+    primaryColor: z.string().default("#F59E0B"),
+    secondaryColor: z.string().default("#D97706"),
+    backgroundColor: z.string().default("#FFFBEB"),
+    textColor: z.string().default("#1F2937"),
+    buttonColor: z.string().default("#F59E0B"),
+    buttonTextColor: z.string().default("#FFFFFF"),
+    gradient: z.string().optional(),
+    borderRadius: z.string().default("0.5rem"),
+    animationsEnabled: z.boolean().default(true),
+  }),
+})
+
+export type CampaignFormValues = z.infer<typeof campaignFormSchema>

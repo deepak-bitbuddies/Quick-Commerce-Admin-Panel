@@ -17,8 +17,20 @@ export async function buildFastify(): Promise<FastifyInstance> {
   })
 
   await fastify.register(helmet, { global: true })
+
+  const defaultDevOrigins = [
+    "http://localhost:3000",
+    "http://localhost:3001",
+    "http://localhost:3002",
+    "http://127.0.0.1:3000",
+    "http://127.0.0.1:3001",
+    "http://127.0.0.1:3002",
+  ]
+  const envOrigins = env.CORS_ORIGIN === "*" ? [] : env.CORS_ORIGIN.split(",").map((o) => o.trim())
+  const allowedOrigins = Array.from(new Set([...defaultDevOrigins, ...envOrigins]))
+
   await fastify.register(cors, {
-    origin: env.CORS_ORIGIN === "*" ? true : env.CORS_ORIGIN.split(","),
+    origin: env.CORS_ORIGIN === "*" ? true : allowedOrigins,
     credentials: true,
   })
   await registerJwtPlugin(fastify)

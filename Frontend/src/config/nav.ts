@@ -21,6 +21,7 @@ import {
   TruckIcon,
   UsersIcon,
   ImageIcon,
+  MegaphoneIcon,
 } from "@phosphor-icons/react"
 
 export interface NavChildItem {
@@ -168,13 +169,21 @@ export const navGroups: NavGroup[] = [
   {
     headingKey: "marketing",
     items: [
+      {
+        labelKey: "campaigns",
+        icon: MegaphoneIcon,
+        items: [
+          { labelKey: "allCampaigns", href: "/campaigns" },
+          { labelKey: "campaignTypes", href: "/campaigns/types" },
+        ],
+      },
+      { labelKey: "offers", href: "/offers", icon: TicketIcon },
       { labelKey: "banners", href: "/banners", icon: ImageIcon },
       {
         labelKey: "manageFeaturedSection",
         href: "/featured-sections",
         icon: StarIcon,
       },
-      { labelKey: "promos", href: "/promos", icon: TicketIcon },
       // {
       //   labelKey: "adCampaigns",
       //   icon: MegaphoneIcon,

@@ -38,7 +38,7 @@ import {
 } from "@/components/ui/table"
 import { useCreateProductMutation, useBadgesQuery } from "../hooks/use-products"
 import { useCategoriesQuery } from "@/modules/categories/hooks/use-categories"
-import { useBrandsQuery } from "@/modules/brands/hooks/use-brands"
+import { useBrandsQuery, BrandFormDialog } from "@/modules/brands"
 import { ImageUploader } from "@/components/ui/image-uploader"
 
 import { useTaxRatesQuery } from "@/modules/tax-rates/hooks/use-tax-rates"
@@ -66,6 +66,7 @@ export function ProductCreationWizard() {
   const [currentStep, setCurrentStep] = React.useState(1)
   const [uploadsInProgress, setUploadsInProgress] = React.useState<Record<string, boolean>>({})
   const isImageUploading = Object.values(uploadsInProgress).some(Boolean)
+  const [isCreateBrandOpen, setIsCreateBrandOpen] = React.useState(false)
 
   // Dropdown lists
   const { data: categoriesData } = useCategoriesQuery({ page: 1, pageSize: 100 })
@@ -389,7 +390,20 @@ export function ProductCreationWizard() {
                     control={control}
                     render={({ field, fieldState }) => (
                       <Field data-invalid={fieldState.invalid}>
-                        <FieldLabel htmlFor="brandId">Brand *</FieldLabel>
+                        <div className="flex items-center justify-between">
+                          <FieldLabel htmlFor="brandId">Brand *</FieldLabel>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            className="h-6 gap-1 px-1.5 text-xs text-amber-600 dark:text-amber-400 hover:text-amber-700 dark:hover:text-amber-300 font-medium cursor-pointer"
+                            onClick={() => setIsCreateBrandOpen(true)}
+                            title="Create new brand"
+                          >
+                            <PlusIcon className="size-3.5" />
+                            <span>Add Brand</span>
+                          </Button>
+                        </div>
                         <Select
                           value={field.value}
                           onValueChange={field.onChange}
@@ -1226,6 +1240,13 @@ export function ProductCreationWizard() {
           </div>
         )}
       </div>
+      <BrandFormDialog
+        open={isCreateBrandOpen}
+        onOpenChange={setIsCreateBrandOpen}
+        onSuccess={(createdBrand) => {
+          setValue("brandId", createdBrand.id, { shouldValidate: true })
+        }}
+      />
     </div>
   )
 }

@@ -6,13 +6,11 @@
     "marketing": "Marketing",
     "communication": "Communication",
     "system": "System",
-
     "dashboard": "Dashboard",
     "posDashboard": "POS Dashboard",
     "orders": "Orders",
     "returnRequests": "Return Requests",
     "dispatchManagement": "Dispatch Management",
-
     "categories": "Categories",
     "products": "Products",
     "inventory": "Inventory & Stock Allocations",
@@ -21,7 +19,6 @@
     "productReviews": "Product Reviews",
     "brands": "Brands",
     "taxRates": "Tax Rates",
-
     "customers": "Customers",
     "walletTransactions": "Wallet Transactions",
     "pendingWalletDeposits": "Pending Wallet Deposits",
@@ -45,7 +42,11 @@
     "deliveryBoyWithdrawalHistory": "Withdrawal History",
     "deliveryBoyReferAndEarn": "Delivery Boy Refer & Earn",
     "deliveryBoyReviews": "Delivery Boy Reviews",
-
+    "offersAndCampaigns": "Offers & Campaigns",
+    "campaigns": "Campaigns",
+    "allCampaigns": "All Campaigns",
+    "campaignTypes": "Campaign Types",
+    "offers": "Offers",
     "banners": "Banners",
     "manageFeaturedSection": "Manage Featured Section",
     "promos": "Promos",
@@ -53,13 +54,11 @@
     "adCampaignsDashboard": "Dashboard",
     "adWalletSellers": "Ad Wallet Sellers",
     "adPendingWalletDeposits": "Pending Wallet Deposits",
-
     "appNotifications": "App Notifications",
     "notifications": "Notifications",
     "faqs": "FAQs",
     "deliveryZones": "Delivery Zones",
     "zonePreview": "Zone Preview",
-
     "rolesAndPermissions": "Roles & Permissions",
     "roles": "Roles",
     "systemUsers": "System Users",
@@ -80,7 +79,6 @@
     "systemUpdates": "System Updates",
     "logout": "Logout",
     "logoutError": "Something went wrong while logging out.",
-
     "toggleTheme": "Toggle theme",
     "language": "Language",
     "openSidebar": "Open sidebar",
@@ -137,14 +135,12 @@
     "pageTitle": "Brands",
     "pageDescription": "Manage the brands available across your catalog.",
     "createBrand": "Create Brand",
-
     "searchLabel": "Search brands",
     "searchPlaceholder": "Search brands by name...",
     "statusFilterLabel": "Status: {status}",
     "statusAll": "All",
     "statusActive": "Active",
     "statusInactive": "Inactive",
-
     "columnLogo": "Logo",
     "columnName": "Name",
     "columnDescription": "Description",
@@ -158,7 +154,6 @@
     "deactivate": "Deactivate",
     "retry": "Retry",
     "clearFilters": "Clear filters",
-
     "loadErrorTitle": "Couldn't load brands",
     "loadErrorDescription": "Something went wrong while loading brands.",
     "networkErrorTitle": "Couldn't connect",
@@ -171,7 +166,6 @@
     "noResultsDescription": "No brands match your search or filters.",
     "resultsSummary": "Showing {from}–{to} of {total}",
     "pageOf": "Page {page} of {totalPages}",
-
     "createBrandTitle": "Create Brand",
     "createBrandDescription": "Add a new brand to your catalog.",
     "editBrandTitle": "Edit Brand",
@@ -185,14 +179,12 @@
     "cancel": "Cancel",
     "saving": "Saving...",
     "saveChanges": "Save changes",
-
     "createSuccessTitle": "Brand created",
     "createSuccessDescription": "{name} was added successfully.",
     "createErrorTitle": "Could not create brand",
     "updateSuccessTitle": "Brand updated",
     "updateSuccessDescription": "{name} was updated successfully.",
     "updateErrorTitle": "Could not update brand",
-
     "activateBrandTitle": "Activate {name}?",
     "activateBrandDescription": "This will make the brand visible again and allow its products to be sold.",
     "deactivateBrandTitle": "Deactivate {name}?",
@@ -209,7 +201,6 @@
     "deleteSuccessTitle": "Brand deleted",
     "deleteSuccessDescription": "{name} was deleted successfully.",
     "deleteErrorTitle": "Could not delete brand",
-
     "validation": {
       "nameRequired": "Brand name must be at least 2 characters.",
       "nameTooLong": "Brand name must be 120 characters or fewer.",

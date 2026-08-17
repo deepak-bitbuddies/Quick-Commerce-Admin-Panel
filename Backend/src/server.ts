@@ -3,6 +3,9 @@ import { connectDatabase, disconnectDatabase } from "./core/database/db.js"
 // import { redis } from "./core/cache/redis.js" // disabled until Redis is set up locally
 import { buildApp } from "./app.js"
 import { logger } from "./core/logger/logger.js"
+import dns from "node:dns";
+
+dns.setServers(["8.8.8.8", "1.1.1.1"]);
 
 // Socket.io (real-time rider tracking) and BullMQ queues (notifications,
 // invoices, audit logs) are deferred along with the order/rider domains

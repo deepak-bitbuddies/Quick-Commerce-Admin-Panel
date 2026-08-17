@@ -84,7 +84,7 @@ import {
   useStockHistoryQuery,
 } from "@/modules/products/hooks/use-products"
 import { useCategoriesQuery } from "@/modules/categories/hooks/use-categories"
-import { useBrandsQuery } from "@/modules/brands/hooks/use-brands"
+import { useBrandsQuery, BrandFormDialog } from "@/modules/brands"
 import { useTaxRatesQuery } from "@/modules/tax-rates/hooks/use-tax-rates"
 import type { ProductFaq, ProductReview, ProductVariant } from "@/modules/products/types/product"
 import { ProductStatus } from "@/modules/products/enums/product-status"
@@ -189,6 +189,7 @@ export function ProductDetailPage({ productId }: ProductDetailPageProps) {
   const [editCategoryId, setEditCategoryId] = useState("")
   const [editSubCategoryId, setEditSubCategoryId] = useState("")
   const [editBrandId, setEditBrandId] = useState("")
+  const [isCreateBrandOpen, setIsCreateBrandOpen] = useState(false)
   const [editTaxId, setEditTaxId] = useState("")
   const [editBadgeIds, setEditBadgeIds] = useState<string[]>([])
   const [editHasFssaiLicense, setEditHasFssaiLicense] = useState(false)
@@ -941,7 +942,20 @@ export function ProductDetailPage({ productId }: ProductDetailPageProps) {
                       </div>
 
                       <div className="space-y-1.5">
-                        <Label htmlFor="edit-brand" className="text-xs font-bold">Brand</Label>
+                        <div className="flex items-center justify-between">
+                          <Label htmlFor="edit-brand" className="text-xs font-bold">Brand</Label>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            className="h-6 gap-1 px-1.5 text-xs text-amber-600 dark:text-amber-400 hover:text-amber-700 dark:hover:text-amber-300 font-medium cursor-pointer"
+                            onClick={() => setIsCreateBrandOpen(true)}
+                            title="Create new brand"
+                          >
+                            <PlusIcon className="size-3.5" />
+                            <span>Add Brand</span>
+                          </Button>
+                        </div>
                         <Select
                           value={editBrandId}
                           onValueChange={(val) => setEditBrandId(val ?? "")}
@@ -2302,6 +2316,14 @@ export function ProductDetailPage({ productId }: ProductDetailPageProps) {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <BrandFormDialog
+        open={isCreateBrandOpen}
+        onOpenChange={setIsCreateBrandOpen}
+        onSuccess={(createdBrand) => {
+          setEditBrandId(createdBrand.id)
+        }}
+      />
     </div>
   )
 }
